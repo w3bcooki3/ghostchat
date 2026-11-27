@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/51UcYAVCDMgBTJSL3dvQcmY+PnXKbGOzweMdOWJZ+Q=' 'sha256-XYLec0wH0b0Jeroczocj5RvfVX1/098Ssre9N7YrHW8='; style-src 'sha256-u0g1OGL3nDo8kaPiQKn7nAm6/lzL8f7cRbnvx9r/SMU='; font-src data:; img-src blob: data:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/51UcYAVCDMgBTJSL3dvQcmY+PnXKbGOzweMdOWJZ+Q=' 'sha256-FC0MRtLwlbdk7pIHK3lvfVvutGE6uJnShJn7UyPOyXY='; style-src 'sha256-+0gRnugDfSO+wM4io+ainI6ru8+Imw+lYi+6Cq9nbnM='; font-src data:; img-src blob: data:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F1F0EC">
@@ -2023,6 +2023,11 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
 .drop-pass .input[hidden], .drop-pass[hidden] { display: none; }
 .drop-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .drop-inline { display: inline; padding: 0; border: 0; background: none; color: var(--ecto); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* safety number: verify and copy side by side, under the number */
+.sn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.sn-actions .tb-action { margin-left: 0; }
+.sn-actions > * { min-height: 36px; }
 </style>
 
 </head>
@@ -2293,7 +2298,7 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
           <dt>Route</dt><dd id="railRoute">—</dd>
           <dt>Latency</dt><dd id="railLatency" class="mono">—</dd>
           <dt>Message keys used</dt><dd id="railKeys" class="mono">0</dd>
-          <dt>Disappearing</dt><dd id="railTimer">Off</dd>
+          <dt>Your timer</dt><dd id="railTimer">Off</dd>
         </dl>
       </section>
     </div>
@@ -2378,7 +2383,7 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
       </button>
     </div>
-    <div id="timerMenu" class="timer-menu" role="dialog" aria-label="Disappearing messages, for everyone" hidden><p class="tm-h" aria-hidden="true">Disappear after reading, for everyone</p></div>
+    <div id="timerMenu" class="timer-menu" role="dialog" aria-label="Your disappearing messages" hidden><p class="tm-h" aria-hidden="true">Your messages disappear after they're read</p></div>
     <div class="composer-hint"><span class="enc-for"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="encFor">End-to-end encrypted</span></span><span class="kb-hint"><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span></div>
   </footer>
 
@@ -2409,19 +2414,19 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
     <div id="trustBadge" class="trust-badge">
       <span class="tb-orb"><i></i><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
       <div class="tb-text"><b id="trustTitle">Not verified yet</b><small id="trustSub">Compare the safety number by voice to rule out anyone in the middle.</small></div>
-      <button id="markVerified" class="tb-action" type="button" aria-pressed="false">Mark as verified</button>
     </div>
       <div id="safetyNumber" class="safety-number" aria-label="Safety number"></div>
       <p id="snWith" class="sn-with"></p>
-      <p class="panel-note">Compare it with the other person by voice or in person. If it matches, nobody is in the middle. It stays the same across reconnects, because the returning browser has to prove it's the same one.</p>
-      <div class="panel-row">
+      <div class="sn-actions">
+        <button id="markVerified" class="tb-action" type="button" aria-pressed="false">Mark as verified</button>
         <button id="copySafety" class="btn btn-ghost btn-sm" type="button">Copy number</button>
       </div>
+      <p class="panel-note">Compare it with the other person by voice or in person. If it matches, nobody is in the middle. It stays the same across reconnects, because the returning browser has to prove it's the same one.</p>
     </section>
 
     <section class="panel-sec">
       <h3>Messages</h3>
-      <p class="panel-note">Disappearing messages apply to everyone in the room. The countdown starts when a message is delivered (for you) or shown (for them).</p>
+      <p class="panel-note">Your timer applies to the messages you send; everyone else picks their own. The countdown starts when a message is delivered (on your screen) or shown (on theirs).</p>
       <div id="timerOptions" class="seg" role="radiogroup" aria-label="Disappearing timer"></div>
       <div class="msg-tools">
         <button id="unsendAllBtn" class="btn btn-ghost btn-sm" type="button">Unsend all mine</button>
@@ -2432,7 +2437,6 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
     <section class="panel-sec">
       <h3>Session</h3>
       <div class="qa-row">
-        <button id="qaVerify" class="qa qa-verify" type="button"><span class="qa-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="qa-txt"><b>Verify</b><small id="qaVerifySub">Compare safety numbers</small></span></button>
         <button id="qaInvite" class="qa" type="button"><span class="qa-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M18 8v6M15 11h6"/></svg></span><span class="qa-txt"><b>Invite</b><small>Link, QR or code</small></span></button>
         <button id="endBtn" class="qa" type="button"><span class="qa-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg></span><span class="qa-txt"><b id="qaEndLbl">Leave</b><small id="qaEndSub">Others are told</small></span></button>
         <button id="panicSheetBtn" class="qa qa-danger" type="button"><span class="qa-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></span><span class="qa-txt"><b>Wipe</b><small>Instant, no undo</small></span></button>
@@ -7473,7 +7477,8 @@ function onMemberReady({ id, safetyNumber, resumed, continuity, newPeer, first }
   if (!selPerson || !people.get(selPerson) || people.get(selPerson).gone) selPerson = id;
   session.sendTo(id, { t: 'profile', name: me.name, avatar: me.avatar });
   if (opts.shape) session.sendTo(id, { t: 'shape', on: true });
-  if (!resumed && burnSecs && (role === 'host' || !first)) session.sendTo(id, { t: 'timer', secs: burnSecs });
+  // Each person's timer is their own; a newcomer is told about yours so they know your messages will disappear.
+  if (!resumed && burnSecs) session.sendTo(id, { t: 'timer', secs: burnSecs });
   if (resumed && wasReady) {
     if (newPeer) sys(`A new browser took ${nameOf(id)}'s place. The safety number changed, so verify it again before sharing anything sensitive.`, 'is-warn');
     else sys(present().length > 1 ? `Reconnected to ${nameOf(id)} with fresh keys. Their browser proved it's the same one as before, so the safety number hasn't changed.` : 'Reconnected with fresh keys. Their browser proved it\'s the same one as before, so the safety number hasn\'t changed.', 'is-good');
@@ -7737,8 +7742,6 @@ function applyVerified() {
   syncHead();
   $('pidTrust').textContent = label;
   $('pidTrust').classList.toggle('is-verified', all);
-  $('qaVerify').classList.toggle('is-done', all);
-  $('qaVerifySub').textContent = all ? 'All safety numbers match' : list.length > 1 ? `${list.length - nV} still to compare` : 'Compare safety numbers';
   $('markVerified').setAttribute('aria-pressed', String(v));
   $('markVerified').textContent = v ? 'Verified' : 'Mark as verified';
   $('safetyNumber').classList.toggle('is-verified', v);
@@ -7762,7 +7765,7 @@ function renderHead() {
   $('panelAvatar').textContent = $('peerAvatar').textContent;
   $('pidSub').textContent = list.length > 1 ? names.join(' · ') : 'Nothing stored on this device';
   $('qaInvite').hidden = !canInviteNow();
-  $('qaInvite').parentElement.classList.toggle('is-odd', $('qaInvite').hidden);
+  $('qaInvite').parentElement.classList.toggle('is-odd', !$('qaInvite').hidden);   // Invite, Leave, Wipe: Wipe takes the full row
   $('qaEndLbl').textContent = role === 'host' && list.length ? 'End' : 'Leave';
   $('qaEndSub').textContent = role === 'host' && list.length ? 'For everyone' : 'Others are told';
   $('peoplesTitle').textContent = `People · ${list.length + 1} of ${MAX_MEMBERS}`;
@@ -8091,14 +8094,23 @@ function setTimer(secs, by) {
   $('railTimer').textContent = secs ? fmtSecs(secs) : 'Off';
   for (const b of $('timerMenu').querySelectorAll('[data-secs]')) b.setAttribute('aria-checked', String(Number(b.dataset.secs) === secs));
   syncCustom(secs);
-  const who = by === 'me' ? 'You' : nameOf(by);
-  sys(secs ? `${who} set messages to disappear after ${fmtSecs(secs)}.` : `${who} turned off disappearing messages.`, secs ? 'is-warn' : '');
+  sys(secs ? `Your messages now disappear ${fmtSecs(secs)} after they're read.` : 'Your messages no longer disappear.', secs ? 'is-warn' : '');
 }
-function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended) return; setTimer(secs, 'me'); session.send({ t: 'timer', secs }); }
+/**
+ * Disappearing timers are personal: yours applies to what you send, theirs to what they send
+ * (every message carries its own timer). Someone else's choice is only announced, never applied to you.
+ */
+function noteTheirTimer(from, secs) {
+  const p = person(from);
+  if (p.timer === secs) return;
+  p.timer = secs;
+  sys(secs ? `${nameOf(from)}'s messages disappear ${fmtSecs(secs)} after you read them.` : `${nameOf(from)}'s messages no longer disappear.`, secs ? 'is-warn' : '');
+}
+function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended) return; setTimer(secs, 'me'); session.send({ t: 'timer', secs }); }   // others are told, not changed
 (function buildTimers() {
   // The popup is a small dialog: a menu of choices, then the custom form (a form can't sit inside a menu).
   const list = h('div', 'tm-list');
-  list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Disappear after reading, for everyone');
+  list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Your messages disappear after they are read');
   $('timerMenu').append(list);
   for (const [secs, label] of TIMERS) {
     const b = h('button', null, label);
@@ -8293,7 +8305,7 @@ function onMessage(o) {
     }
     case 'timer': {
       const secs = Number(o.secs);
-      if (validTimer(secs) && secs !== burnSecs && withinBudget(from)) setTimer(secs, from);
+      if (validTimer(secs) && withinBudget(from)) noteTheirTimer(from, secs);
       return;
     }
   }
@@ -8707,13 +8719,6 @@ railMQ.addEventListener?.('change', closeRail);
 $('railLook').onclick = () => { closeRail(); openPanel(true, 'look'); };
 $('railCopy').onclick = () => { const c = shareCode(); if (c) copy(c, 'Room code'); };
 $('railInvite').onclick = () => { closeRail(); openInvite(railMQ.matches ? $('railInvite') : $('railBtn')); };
-$('qaVerify').onclick = () => {
-  // Jump to the first person not yet verified.
-  const next = present().find((p) => p.sn && !p.verified);
-  if (next && next.id !== selPerson) { selPerson = next.id; renderSafety(); }
-  $('snSec').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
-  $('markVerified').focus({ preventScroll: true });
-};
 
 // ── invite: same room, same code; the host lets each newcomer in ──
 function openInvite(opener = $('qaInvite')) {

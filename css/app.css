@@ -1844,3 +1844,8 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
 .drop-pass .input[hidden], .drop-pass[hidden] { display: none; }
 .drop-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .drop-inline { display: inline; padding: 0; border: 0; background: none; color: var(--ecto); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* safety number: verify and copy side by side, under the number */
+.sn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.sn-actions .tb-action { margin-left: 0; }
+.sn-actions > * { min-height: 36px; }

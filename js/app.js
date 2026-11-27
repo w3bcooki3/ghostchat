@@ -526,7 +526,8 @@ function onMemberReady({ id, safetyNumber, resumed, continuity, newPeer, first }
   if (!selPerson || !people.get(selPerson) || people.get(selPerson).gone) selPerson = id;
   session.sendTo(id, { t: 'profile', name: me.name, avatar: me.avatar });
   if (opts.shape) session.sendTo(id, { t: 'shape', on: true });
-  if (!resumed && burnSecs && (role === 'host' || !first)) session.sendTo(id, { t: 'timer', secs: burnSecs });
+  // Each person's timer is their own; a newcomer is told about yours so they know your messages will disappear.
+  if (!resumed && burnSecs) session.sendTo(id, { t: 'timer', secs: burnSecs });
   if (resumed && wasReady) {
     if (newPeer) sys(`A new browser took ${nameOf(id)}'s place. The safety number changed, so verify it again before sharing anything sensitive.`, 'is-warn');
     else sys(present().length > 1 ? `Reconnected to ${nameOf(id)} with fresh keys. Their browser proved it's the same one as before, so the safety number hasn't changed.` : 'Reconnected with fresh keys. Their browser proved it\'s the same one as before, so the safety number hasn\'t changed.', 'is-good');
@@ -790,8 +791,6 @@ function applyVerified() {
   syncHead();
   $('pidTrust').textContent = label;
   $('pidTrust').classList.toggle('is-verified', all);
-  $('qaVerify').classList.toggle('is-done', all);
-  $('qaVerifySub').textContent = all ? 'All safety numbers match' : list.length > 1 ? `${list.length - nV} still to compare` : 'Compare safety numbers';
   $('markVerified').setAttribute('aria-pressed', String(v));
   $('markVerified').textContent = v ? 'Verified' : 'Mark as verified';
   $('safetyNumber').classList.toggle('is-verified', v);
@@ -815,7 +814,7 @@ function renderHead() {
   $('panelAvatar').textContent = $('peerAvatar').textContent;
   $('pidSub').textContent = list.length > 1 ? names.join(' · ') : 'Nothing stored on this device';
   $('qaInvite').hidden = !canInviteNow();
-  $('qaInvite').parentElement.classList.toggle('is-odd', $('qaInvite').hidden);
+  $('qaInvite').parentElement.classList.toggle('is-odd', !$('qaInvite').hidden);   // Invite, Leave, Wipe: Wipe takes the full row
   $('qaEndLbl').textContent = role === 'host' && list.length ? 'End' : 'Leave';
   $('qaEndSub').textContent = role === 'host' && list.length ? 'For everyone' : 'Others are told';
   $('peoplesTitle').textContent = `People · ${list.length + 1} of ${MAX_MEMBERS}`;
@@ -1144,14 +1143,23 @@ function setTimer(secs, by) {
   $('railTimer').textContent = secs ? fmtSecs(secs) : 'Off';
   for (const b of $('timerMenu').querySelectorAll('[data-secs]')) b.setAttribute('aria-checked', String(Number(b.dataset.secs) === secs));
   syncCustom(secs);
-  const who = by === 'me' ? 'You' : nameOf(by);
-  sys(secs ? `${who} set messages to disappear after ${fmtSecs(secs)}.` : `${who} turned off disappearing messages.`, secs ? 'is-warn' : '');
+  sys(secs ? `Your messages now disappear ${fmtSecs(secs)} after they're read.` : 'Your messages no longer disappear.', secs ? 'is-warn' : '');
 }
-function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended) return; setTimer(secs, 'me'); session.send({ t: 'timer', secs }); }
+/**
+ * Disappearing timers are personal: yours applies to what you send, theirs to what they send
+ * (every message carries its own timer). Someone else's choice is only announced, never applied to you.
+ */
+function noteTheirTimer(from, secs) {
+  const p = person(from);
+  if (p.timer === secs) return;
+  p.timer = secs;
+  sys(secs ? `${nameOf(from)}'s messages disappear ${fmtSecs(secs)} after you read them.` : `${nameOf(from)}'s messages no longer disappear.`, secs ? 'is-warn' : '');
+}
+function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended) return; setTimer(secs, 'me'); session.send({ t: 'timer', secs }); }   // others are told, not changed
 (function buildTimers() {
   // The popup is a small dialog: a menu of choices, then the custom form (a form can't sit inside a menu).
   const list = h('div', 'tm-list');
-  list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Disappear after reading, for everyone');
+  list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Your messages disappear after they are read');
   $('timerMenu').append(list);
   for (const [secs, label] of TIMERS) {
     const b = h('button', null, label);
@@ -1346,7 +1354,7 @@ function onMessage(o) {
     }
     case 'timer': {
       const secs = Number(o.secs);
-      if (validTimer(secs) && secs !== burnSecs && withinBudget(from)) setTimer(secs, from);
+      if (validTimer(secs) && withinBudget(from)) noteTheirTimer(from, secs);
       return;
     }
   }
@@ -1760,13 +1768,6 @@ railMQ.addEventListener?.('change', closeRail);
 $('railLook').onclick = () => { closeRail(); openPanel(true, 'look'); };
 $('railCopy').onclick = () => { const c = shareCode(); if (c) copy(c, 'Room code'); };
 $('railInvite').onclick = () => { closeRail(); openInvite(railMQ.matches ? $('railInvite') : $('railBtn')); };
-$('qaVerify').onclick = () => {
-  // Jump to the first person not yet verified.
-  const next = present().find((p) => p.sn && !p.verified);
-  if (next && next.id !== selPerson) { selPerson = next.id; renderSafety(); }
-  $('snSec').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
-  $('markVerified').focus({ preventScroll: true });
-};
 
 // ── invite: same room, same code; the host lets each newcomer in ──
 function openInvite(opener = $('qaInvite')) {

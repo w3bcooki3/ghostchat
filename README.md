@@ -38,7 +38,7 @@ That's it. Chat, send files, and close the tab when you're done.
 
 **Talk**
 - Messages with replies, reactions, edits (marked "edited") and delete for everyone or just for you.
-- **Disappearing messages** from 5 seconds to 24 hours (presets or a custom time), set once for everyone in the room.
+- **Disappearing messages** from 5 seconds to 24 hours (presets or a custom time). Your timer applies to what you send; everyone else picks their own, and you're told when theirs changes.
 - **Unsend all mine** removes everything you sent from every screen. The host can also **clear the chat for everyone**.
 - Delivered and read receipts and a typing indicator, each of which you can turn off.
 - **Files up to 100 MB**, sent in encrypted pieces with a progress bar.

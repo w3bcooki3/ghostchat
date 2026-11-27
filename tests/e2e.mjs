@@ -356,19 +356,22 @@ await test('constant-rate mode: syncs to the peer and every frame on the wire is
   assert(!(await S.B.isChecked('#optShape')) && !(await S.A.isChecked('#optShape')), 'toggles off');
 });
 
-await test('disappearing messages vanish on both sides', async () => {
+await test('disappearing messages: your timer is yours; your messages vanish on both sides, theirs follow their own', async () => {
   await S.A.click('#panelBtn'); await S.A.click('[data-ptab="safety"]');
   await S.A.click('#timerOptions button[data-secs="10"]');
   await S.A.click('#panelClose');
-  await S.B.waitForSelector('.sys >> text=disappear after 10 s', { timeout: 5000 });
-  assert(!(await S.B.isHidden('#timerBadge')), 'B badge should show');
+  await S.B.waitForSelector('.sys >> text=/messages disappear 10 s after you read them/', { timeout: 5000 });
+  assert(await S.B.isHidden('#timerBadge'), 'B is told, but B\'s own timer stays off');
+  await say(S.B, 'stays put');
+  await S.A.waitForFunction(() => [...document.querySelectorAll('.msg.them .bubble')].some((b) => b.textContent === 'stays put'));
   await say(S.A, 'self-destructing');
   await S.B.waitForFunction(() => document.querySelector('.msg.them:last-child .bubble')?.textContent === 'self-destructing');
   await S.B.waitForFunction(() => /⏱ \d/.test(document.querySelector('.msg.them:last-child .burn')?.textContent || ''), null, { timeout: 3000 });
   await S.B.waitForFunction(() => ![...document.querySelectorAll('.bubble')].some((b) => b.textContent === 'self-destructing'), null, { timeout: 15000 });
   await S.A.waitForFunction(() => ![...document.querySelectorAll('.bubble')].some((b) => b.textContent === 'self-destructing'), null, { timeout: 15000 });
-  await S.B.click('#panelBtn'); await S.B.click('[data-ptab="safety"]'); await S.B.click('#timerOptions button[data-secs="0"]'); await S.B.click('#panelClose');
-  await S.A.waitForSelector('.sys >> text=turned off disappearing', { timeout: 5000 });
+  assert(await S.A.evaluate(() => [...document.querySelectorAll('.msg.them .bubble')].some((b) => b.textContent === 'stays put')), 'B\'s message had no timer, so it stays');
+  await S.A.click('#panelBtn'); await S.A.click('[data-ptab="safety"]'); await S.A.click('#timerOptions button[data-secs="0"]'); await S.A.click('#panelClose');
+  await S.B.waitForSelector('.sys >> text=/messages no longer disappear/', { timeout: 5000 });
 });
 
 await test('ending the session notifies the peer and wipes local state', async () => {
@@ -608,11 +611,12 @@ await test('chat layout: room rail, details tabs, timer menu, message layouts', 
   await B.click('label:has(#optWire)');
   assert(await B.isHidden('.ether'), 'wire hidden');
   await B.click('label:has(#optWire)');
-  // Timer menu in the composer sets the timer for everyone, and the panel follows.
+  // The timer menu in the composer sets YOUR timer; the panel follows, and the other person is only told.
   await B.click('#timerBtn');
   await B.click('#timerMenu [data-secs="30"]');
-  await A.waitForSelector('.sys >> text=disappear after 30 s', { timeout: 5000 });
-  assert((await A.textContent('#railTimer')) === '30 s' && (await B.textContent('#timerBadge')) === '30 s', 'timer shown in rail and composer');
+  await A.waitForSelector('.sys >> text=/messages disappear 30 s after you read them/', { timeout: 5000 });
+  assert((await B.textContent('#railTimer')) === '30 s' && (await B.textContent('#timerBadge')) === '30 s', 'timer shown in rail and composer');
+  assert((await A.textContent('#railTimer')) === 'Off', 'the other person\'s timer is unchanged');
   assert(await B.getAttribute('#timerOptions [data-secs="30"]', 'aria-checked') === 'true', 'panel segment follows');
   await B.click('#timerBtn'); await B.keyboard.press('Escape');
   assert(await B.isHidden('#timerMenu'), 'Escape closes the timer menu');
