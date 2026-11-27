@@ -6,7 +6,11 @@ export const h = (tag, cls, text) => { const e = document.createElement(tag); if
 
 export const fmtSize = (b) => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
 export const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-export const fmtSecs = (s) => s >= 3600 ? Math.round(s / 3600) + ' h' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s';
+/** Exact duration: "90" → "1 min 30 s", "5400" → "1 h 30 min" (at most two parts). */
+export const fmtSecs = (s) => {
+  const parts = [[Math.floor(s / 3600), 'h'], [Math.floor(s % 3600 / 60), 'min'], [s % 60, 's']].filter(([n]) => n > 0);
+  return parts.length ? parts.slice(0, 2).map(([n, u]) => n + ' ' + u).join(' ') : '0 s';
+};
 export const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's'; };
 
 let toastTimer;

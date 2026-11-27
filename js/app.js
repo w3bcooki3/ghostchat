@@ -11,6 +11,10 @@ import { cleanLabel, cleanName, cleanText, isMid, sniffImage, parseLink } from '
 import { $, h, fmtSize, fmtTime, fmtSecs, fmtLeft, toast, copy, confirmDialog, closeDialog, dialogOpen, initDialog } from './ui/dom.js';
 import { HandshakeStage } from './ui/handshake.js';
 import { presentReceived } from './ui/media.js';
+import { fillText } from './ui/links.js';
+import { initDrops, readDropLink } from './ui/drop-ui.js';
+import { openSheet, closeSheet, sheetIsOpen, initSheets } from './ui/sheets.js';
+import { applyTheme, initAppearance } from './ui/appearance.js';
 
 // Refuse to run inside a frame: prevents click-jacking of the panic/end/verify controls
 // and keeps a hostile embedding page from overlaying the UI.
@@ -23,6 +27,10 @@ if (window.top !== window.self) {
 const AVATARS = ['👻', '🦊', '🐺', '🦉', '🐙', '🦑', '🦈', '🐸', '🦎', '🐝', '🦋', '🐌', '🌚', '🌵', '🍄', '🪐', '🔮', '🗝️', '🕯️', '🧊', '⚡', '🌊', '🎭', '🤖', '👾', '🛸', '🦇', '🐈‍⬛', '🐉', '🦂', '🪼', '🌑'];
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 const TIMERS = [[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [3600, '1 h']];
+// A custom timer is any whole number of seconds in this range (the same cap a message's ttl has).
+const TIMER_MIN = 5, TIMER_MAX = 86400;
+const validTimer = (s) => s === 0 || (Number.isInteger(s) && s >= TIMER_MIN && s <= TIMER_MAX);
+const isPreset = (s) => TIMERS.some(([t]) => t === s);
 const GROUP_GAP_MS = 3 * 60_000;
 
 // ───────────────────────────── state ─────────────────────────────
@@ -125,132 +133,8 @@ function readName() {
   renderIdentity();
 }
 
-// ── sheets (bottom sheets on phones, centered dialogs on larger screens) ──
-let openSheetEl = null, sheetOpener = null;
-function openSheet(id, opener) {
-  const sh = $(id);
-  if (!sh || openSheetEl === sh) return;
-  if (openSheetEl) closeSheet(true);
-  openSheetEl = sh; sheetOpener = opener || document.activeElement;
-  $('sheetScrim').hidden = false; sh.hidden = false;
-  requestAnimationFrame(() => { $('sheetScrim').classList.add('is-on'); sh.classList.add('is-on'); });
-  setTimeout(() => (sh.querySelector('[aria-checked="true"], input:checked') || sh.querySelector('button, input'))?.focus({ preventScroll: true }), 60);
-}
-function closeSheet(instant) {
-  const sh = openSheetEl;
-  if (!sh) return;
-  openSheetEl = null;
-  sh.classList.remove('is-on'); $('sheetScrim').classList.remove('is-on');
-  sh.style.transform = '';
-  const done = () => { if (openSheetEl !== sh) sh.hidden = true; if (!openSheetEl) $('sheetScrim').hidden = true; };
-  if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 260);
-  sheetOpener?.focus?.({ preventScroll: true }); sheetOpener = null;
-}
-for (const b of document.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => openSheet(b.dataset.sheet, b));
-for (const b of document.querySelectorAll('[data-close-sheet]')) b.addEventListener('click', () => closeSheet());
-
-// ── colour themes: one layout, several palettes. Auto follows the device's light/dark
-// setting. The choice lasts for this tab only: nothing is written to storage. ──
-const THEMES = [
-  ['auto', 'Auto', ['#F1F0EC', '#0A0B0C', '#62F2B4']],
-  ['signal', 'Signal', ['#F1F0EC', '#111214', '#FF3B1F']],
-  ['phosphor', 'Phosphor', ['#0A0B0C', '#62F2B4', '#E6ECE8']],
-  ['aurora', 'Aurora', ['#0B0820', '#6D4AFF', '#F472B6']],
-  ['daylight', 'Daylight', ['#F6F1EA', '#14151A', '#E8590C']],
-  ['graphite', 'Graphite', ['#0E1012', '#45D69A', '#E8EAED']],
-  ['ledger', 'Ledger', ['#13110F', '#8CC7B0', '#E0A458']],
-  ['vault', 'Vault', ['#0A0C10', '#7AA2FF', '#E6E9EF']],
-  ['apple', 'Apple', ['#FFFFFF', '#0A6CF0', '#E9E9EB']],
-  ['haven', 'Haven', ['#F3F3F0', '#0B6B6B', '#FFFFFF']],
-  ['telegram', 'Telegram', ['#CFE0B4', '#2479C9', '#E3FBD0']],
-];
-let theme = 'auto';
-let typeStyle;
-function applyTheme(t) {
-  theme = THEMES.some(([id]) => id === t) ? t : 'auto';
-  if (theme === 'auto') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
-  const chrome = getComputedStyle(document.documentElement).getPropertyValue('--chrome').trim();
-  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = chrome;
-  for (const b of document.querySelectorAll('[data-theme-picker] button')) b.setAttribute('aria-checked', String(b.dataset.t === theme));
-  // Links to the info pages carry the theme in the fragment (never sent to a server).
-  for (const a of document.querySelectorAll('a[href]')) {
-    const m = /^(guide|security|legal)\.html(#theme=[a-z]+)?$/.exec(a.getAttribute('href'));
-    if (m) a.setAttribute('href', `${m[1]}.html${theme === 'auto' ? '' : '#theme=' + theme}`);
-  }
-  applyType(typeStyle);
-}
-// ── text style: separate from colour. Auto picks what suits the theme (dot-matrix for the
-// hacker palettes, clean type for the softer ones). Also lasts for this tab only. ──
-const TYPES = [['auto', 'Auto'], ['terminal', 'Terminal'], ['clean', 'Clean'], ['mono', 'Mono']];
-const THEME_TYPE = { signal: 'terminal', phosphor: 'terminal', graphite: 'terminal', vault: 'mono', aurora: 'clean', daylight: 'clean', ledger: 'clean', apple: 'clean', haven: 'clean', telegram: 'clean' };
-typeStyle = 'auto';
-function applyType(t) {
-  typeStyle = TYPES.some(([id]) => id === t) ? t : 'auto';
-  const eff = typeStyle === 'auto' ? THEME_TYPE[theme] || 'terminal' : typeStyle;
-  if (eff === 'terminal') delete document.documentElement.dataset.type; else document.documentElement.dataset.type = eff;
-  for (const b of document.querySelectorAll('[data-type-picker] button')) {
-    b.setAttribute('aria-checked', String(b.dataset.ty === typeStyle));
-    if (b.dataset.ty === 'auto') b.title = 'Matches the theme: ' + eff[0].toUpperCase() + eff.slice(1);
-  }
-}
-for (const grid of document.querySelectorAll('[data-type-picker]')) {
-  for (const [id, label] of TYPES) {
-    const b = h('button', null, label);
-    b.type = 'button'; b.dataset.ty = id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === 'auto'));
-    b.onclick = () => applyType(id);
-    grid.append(b);
-  }
-}
-for (const grid of document.querySelectorAll('[data-theme-picker]')) {
-  for (const [id, label, [bg, a, b]] of THEMES) {
-    const btn = h('button', 'th');
-    btn.type = 'button'; btn.dataset.t = id; btn.setAttribute('role', 'radio'); btn.setAttribute('aria-checked', 'false');
-    const sw = h('span', 'th-sw');
-    sw.style.background = id === 'auto' ? `linear-gradient(135deg, ${bg} 50%, ${a} 50%)` : bg;
-    const dotA = h('i'); dotA.style.background = id === 'auto' ? b : a;
-    const dotB = h('b'); dotB.style.background = id === 'auto' ? '#111214' : b;
-    sw.append(dotA, dotB);
-    btn.append(sw, h('span', 'th-name', label));
-    btn.onclick = () => applyTheme(id);
-    grid.append(btn);
-  }
-}
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (theme === 'auto') applyTheme('auto'); });
-// ── message layout: bubbles, or lines (a left-aligned log). Lasts for this tab only. ──
-const LAYOUTS = [['bubbles', 'Bubbles'], ['lines', 'Lines']];
-let layout = 'bubbles';
-function applyLayout(l) {
-  layout = LAYOUTS.some(([id]) => id === l) ? l : 'bubbles';
-  if (layout === 'bubbles') delete document.documentElement.dataset.layout; else document.documentElement.dataset.layout = layout;
-  for (const b of document.querySelectorAll('[data-layout-picker] button')) b.setAttribute('aria-checked', String(b.dataset.ly === layout));
-}
-for (const grid of document.querySelectorAll('[data-layout-picker]')) {
-  for (const [id, label] of LAYOUTS) {
-    const b = h('button', null, label);
-    b.type = 'button'; b.dataset.ly = id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === layout));
-    b.onclick = () => applyLayout(id);
-    grid.append(b);
-  }
-}
-$('optWire').onchange = (e) => document.documentElement.classList.toggle('no-wire', !e.target.checked);
-applyTheme('auto');
-$('sheetScrim').addEventListener('click', () => closeSheet());
-for (const sh of document.querySelectorAll('.sheet')) { // drag the grip down to dismiss (phones)
-  let y0 = null, dy = 0;
-  sh.addEventListener('touchstart', (e) => { if (e.target.closest('.sheet-grip, .sheet-title')) { y0 = e.touches[0].clientY; dy = 0; sh.style.transition = 'none'; } }, { passive: true });
-  sh.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = `translateY(${dy}px)`; }, { passive: true });
-  sh.addEventListener('touchend', () => { if (y0 === null) return; y0 = null; sh.style.transition = ''; if (dy > 90) closeSheet(); else sh.style.transform = ''; }, { passive: true });
-}
-// Keep keyboard focus inside an open sheet.
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Tab' || !openSheetEl) return;
-  const f = [...openSheetEl.querySelectorAll('button, input, summary, [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null && !x.disabled);
-  if (!f.length) return;
-  const first = f[0], last = f[f.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-});
+initSheets();
+initAppearance();
 
 // ── join screen: four code boxes ──
 const boxes = [1, 2, 3, 4].map((n) => $('code' + n));
@@ -344,6 +228,8 @@ $('joinForm').addEventListener('submit', (e) => {
   startSession('joiner', c);
 });
 
+initDrops({ show, home: () => { show('home'); $('dropBtn').focus({ preventScroll: true }); } });
+
 // Invite links carry the code in the fragment (never sent to any server). Read it, then erase it.
 function readInvite() {
   // Coming back from an info page: it passes the theme along (never a code).
@@ -355,6 +241,8 @@ function readInvite() {
     if ($('home').classList.contains('is-on') || $('joinScreen').classList.contains('is-on')) setTimeout(() => { readName(); startSession('host', generateCode()); }, 0);
     return;
   }
+  // A one-time note link ("#drop-…"): its key goes to the note screen, never the join form.
+  if (readDropLink($('home').classList.contains('is-on') || $('joinScreen').classList.contains('is-on') || $('dropScreen').classList.contains('is-on') || $('dropOpen').classList.contains('is-on'))) return;
   const c = normalizeCode(location.hash);
   if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
   if (!c) return;
@@ -836,7 +724,10 @@ function sysSafety(id) {
   const head = h('div', 'sn-card-head');
   const group = inGroup();
   head.append(h('strong', null, group ? `Safety number with ${nameOf(id)}` : 'Safety number'),
-    h('span', null, group ? `Only you and ${nameOf(id)} share this number. Compare it by voice; if it matches, nobody is in the middle.` : 'Read it to the other person by voice. If both screens match, nobody is in the middle.'));
+    h('span', 'sn-card-desc', group ? `Only you and ${nameOf(id)} share this number. Compare it by voice; if it matches, nobody is in the middle.` : 'Read it to the other person by voice. If both screens match, nobody is in the middle.'),
+    // On wide screens with the details panel open, the number is already there: the card
+    // shrinks to this line instead of showing the same 60 digits twice.
+    h('span', 'sn-card-where', 'Compare it under Details, on the right.'));
   const grid = h('div', 'sn-card-grid mono');
   for (const g of p.sn.split(' ')) grid.append(h('span', null, g));
   const btn = h('button', 'btn btn-ghost btn-sm sn-open', 'Compare and verify');
@@ -1039,43 +930,6 @@ function syncHead() {
   $('chat').classList.toggle('panel-shown', panelShown);
 }
 
-// Linkify http(s) URLs as text nodes + anchors — no HTML parsing.
-function fillText(el, text) {
-  const re = /\bhttps?:\/\/[^\s<>"']+/gi;
-  let last = 0, m;
-  while ((m = re.exec(text))) {
-    let url = m[0].replace(/[).,;:!?]+$/, '');
-    if (m.index > last) el.append(text.slice(last, m.index));
-    const u = parseLink(url);
-    if (u) {
-      const a = h('a', null, url); a.href = u.href; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
-      a.addEventListener('click', (e) => { e.preventDefault(); openLink(u); });
-      // Middle-click and dragging out would open it without the check: route them through it too.
-      a.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); openLink(u); } });
-      a.draggable = false; a.addEventListener('dragstart', (e) => e.preventDefault());
-      el.append(a);
-    } else el.append(url);
-    last = m.index + url.length;
-    re.lastIndex = last;
-  }
-  if (last < text.length) el.append(text.slice(last));
-}
-/**
- * Links never open on a single click: the dialog shows where it really goes (the hostname in
- * ASCII, so look-alike Unicode domains show as xn--…) and that leaving reveals your IP.
- */
-async function openLink(u) {
-  const host = u.hostname;
-  const lookalike = host.split('.').some((p) => p.startsWith('xn--'));
-  // "https://bank.example@evil.example/" goes to evil.example: the part before @ is a disguise.
-  const disguised = !!(u.username || u.password);
-  const ok = await confirmDialog('Open this link?',
-    `It goes to ${host}. ` +
-    (disguised ? 'Careful: the address puts other text before an @ sign to look like a different site; it really goes to ' + host + '. ' : '') +
-    (lookalike ? 'Careful: this address uses look-alike characters and may imitate another site. ' : '') +
-    'It opens in a new tab outside Ghost Chat, and that site will see your IP address.', 'Open link', { danger: lookalike || disguised, detail: u.href });
-  if (ok) window.open(u.href, '_blank', 'noopener,noreferrer');
-}
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s){1,12}$/u;
 
 function newRecord(id, side, ts, extra = {}) {
@@ -1289,11 +1143,16 @@ function setTimer(secs, by) {
   $('timerBtn').setAttribute('aria-label', 'Disappearing messages: ' + (secs ? fmtSecs(secs) : 'off'));
   $('railTimer').textContent = secs ? fmtSecs(secs) : 'Off';
   for (const b of $('timerMenu').querySelectorAll('[data-secs]')) b.setAttribute('aria-checked', String(Number(b.dataset.secs) === secs));
+  syncCustom(secs);
   const who = by === 'me' ? 'You' : nameOf(by);
   sys(secs ? `${who} set messages to disappear after ${fmtSecs(secs)}.` : `${who} turned off disappearing messages.`, secs ? 'is-warn' : '');
 }
 function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended) return; setTimer(secs, 'me'); session.send({ t: 'timer', secs }); }
 (function buildTimers() {
+  // The popup is a small dialog: a menu of choices, then the custom form (a form can't sit inside a menu).
+  const list = h('div', 'tm-list');
+  list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Disappear after reading, for everyone');
+  $('timerMenu').append(list);
   for (const [secs, label] of TIMERS) {
     const b = h('button', null, label);
     b.type = 'button'; b.dataset.secs = secs; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(secs === 0));
@@ -1302,9 +1161,55 @@ function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended)
     const m = h('button', 'tm-item', secs ? label : 'Off');
     m.type = 'button'; m.dataset.secs = secs; m.setAttribute('role', 'menuitemradio'); m.setAttribute('aria-checked', String(secs === 0));
     m.onclick = () => { closeTimerMenu(); chooseTimer(secs); $('input').focus(); };
-    $('timerMenu').append(m);
+    list.append(m);
   }
+  // "Custom…": a number, a unit and Set, in the composer menu and in the panel.
+  const wrap = h('div', 'timer-options-wrap');
+  const seg = $('timerOptions'); seg.replaceWith(wrap); wrap.append(seg);
+  const pb = h('button', 'seg-custom btn btn-ghost btn-sm', 'Custom…');
+  pb.type = 'button'; pb.id = 'timerCustomPanel'; pb.setAttribute('aria-expanded', 'false');
+  const pf = customForm(() => { pf.hidden = true; pb.setAttribute('aria-expanded', 'false'); });
+  pb.onclick = () => { const open = pf.hidden; pf.hidden = !open; pb.setAttribute('aria-expanded', String(open)); if (open) pf.querySelector('.tm-num').focus(); };
+  wrap.append(pb, pf);
+  const mb = h('button', 'tm-item tm-custom-btn', 'Custom…');
+  mb.type = 'button'; mb.id = 'timerCustomMenu'; mb.setAttribute('role', 'menuitemradio'); mb.setAttribute('aria-checked', 'false');
+  const mf = customForm(() => { closeTimerMenu(); $('input').focus(); });
+  mb.onclick = () => { mf.hidden = !mf.hidden; if (!mf.hidden) mf.querySelector('.tm-num').focus(); };
+  list.append(mb);
+  $('timerMenu').append(mf);
 })();
+/** A small form that sets a custom timer. `done` runs after a valid Set. */
+function customForm(done) {
+  const f = h('form', 'tm-custom'); f.hidden = true; f.noValidate = true;
+  const num = h('input', 'tm-num'); num.type = 'number'; num.min = '1'; num.step = '1'; num.inputMode = 'numeric'; num.value = '2';
+  num.setAttribute('aria-label', 'Number');
+  const unit = h('select', 'tm-unit'); unit.setAttribute('aria-label', 'Unit');
+  for (const [v, l] of [[1, 'seconds'], [60, 'minutes'], [3600, 'hours']]) { const o = h('option', null, l); o.value = v; unit.append(o); }
+  unit.value = '3600';
+  const set = h('button', 'tm-set', 'Set'); set.type = 'submit';
+  const note = h('p', 'tm-note', 'From 5 seconds to 24 hours.'); note.setAttribute('aria-live', 'polite');
+  f.append(num, unit, set, note);
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = Number(num.value), secs = n * Number(unit.value);
+    if (!Number.isInteger(n) || n < 1 || !validTimer(secs) || secs === 0) {
+      note.textContent = 'Pick a whole number between 5 seconds and 24 hours.'; note.classList.add('is-bad'); num.focus(); return;
+    }
+    note.textContent = 'From 5 seconds to 24 hours.'; note.classList.remove('is-bad');
+    f.hidden = true; done(); chooseTimer(secs);
+  });
+  // Keys typed here belong to the form, not to the menu or the page shortcuts.
+  f.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+  return f;
+}
+function syncCustom(secs) {
+  const custom = !!secs && !isPreset(secs);
+  for (const id of ['timerCustomPanel', 'timerCustomMenu']) {
+    const b = $(id); if (!b) continue;
+    if (b.getAttribute('role') === 'menuitemradio') b.setAttribute('aria-checked', String(custom)); else b.classList.toggle('is-on', custom);
+    b.textContent = custom ? 'Custom · ' + fmtSecs(secs) : 'Custom…';
+  }
+}
 function closeTimerMenu() { $('timerMenu').hidden = true; $('timerBtn').setAttribute('aria-expanded', 'false'); }
 $('timerBtn').onclick = () => {
   const open = $('timerMenu').hidden;
@@ -1441,7 +1346,7 @@ function onMessage(o) {
     }
     case 'timer': {
       const secs = Number(o.secs);
-      if (TIMERS.some(([t]) => t === secs) && secs !== burnSecs && withinBudget(from)) setTimer(secs, from);
+      if (validTimer(secs) && secs !== burnSecs && withinBudget(from)) setTimer(secs, from);
       return;
     }
   }
@@ -2060,6 +1965,8 @@ function resetChat() {
   $('railRoute').textContent = '—'; $('railLatency').textContent = '—'; $('railKeys').textContent = '0'; $('railTimer').textContent = 'Off'; $('railCode').textContent = '—';
   $('timerBtn').classList.remove('is-on'); $('timerBtn').setAttribute('aria-label', 'Disappearing messages: off'); closeTimerMenu();
   for (const b of $('timerMenu').querySelectorAll('[data-secs]')) b.setAttribute('aria-checked', String(b.dataset.secs === '0'));
+  for (const b of $('timerOptions').children) b.setAttribute('aria-checked', String(b.dataset.secs === '0'));
+  syncCustom(0); for (const f of document.querySelectorAll('.tm-custom')) f.hidden = true;
   $('chat').classList.remove('is-group'); closeRail(); showTab('safety');
   // Leave no names behind from the last room, even in hidden markup.
   noticeLog.clear();
@@ -2140,7 +2047,7 @@ document.addEventListener('keydown', (e) => {
   escPresses = escPresses.filter((t) => now - t < 1000).concat(now);
   if ($('chat').classList.contains('is-on') && escPresses.length >= 3) return panic();
   if (!$('dialog').hidden) return closeDialog(false);
-  if (openSheetEl) return closeSheet();
+  if (sheetIsOpen()) return closeSheet();
   if ($('joinScreen').classList.contains('is-on')) return leaveJoin();
   if (!$('viewer').hidden) return closeViewer();
   if (!$('msgMenu').hidden) return closeMenu();

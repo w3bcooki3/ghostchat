@@ -147,6 +147,14 @@ p { max-width: 64ch; color: var(--fog); margin: 0 0 14px; }
 .sn { display: grid; grid-template-columns: repeat(6, auto); justify-content: start; gap: 6px 22px; margin: 22px 0 14px; padding: 20px 24px; width: fit-content; max-width: 100%; border: 1px solid var(--ecto-line); border-radius: 18px; background: var(--hull); font: 500 clamp(17px, 2vw, 22px) var(--f-mono); letter-spacing: .05em; font-variant-numeric: tabular-nums; }
 .note { font-size: 13px; color: var(--fog); }
 
+/* Check the copy you run */
+.copy .seq { margin: 18px 0 8px; max-width: 760px; }
+.copy .seq li { min-width: 0; }
+.copy .seq li > * { min-width: 0; max-width: 100%; }
+.copy .seq li > span { color: var(--fog); }
+.cmd { margin: 6px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--hull); overflow-x: auto; white-space: pre; font-size: 13.5px; }
+.cmd code { color: var(--paper); }
+
 /* Limits */
 .limit-list { margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(28px, 5vw, 64px); }
 .limit-list div { padding: 18px 0; border-top: 1px solid var(--line); }

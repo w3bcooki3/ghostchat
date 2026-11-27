@@ -1,0 +1,57 @@
+# Tag a version (git tag v3.1.0 && git push --tags) to publish a release that anyone can check:
+# the single-file app and its SHA256SUMS, built here from the tagged source, plus a signed
+# build-provenance attestation saying which commit and workflow produced the file.
+#
+#   sha256sum -c SHA256SUMS --ignore-missing
+#   gh attestation verify ghostchat.html --repo w3bcooki3/ghostchat
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write        # create the release
+  id-token: write        # sign the attestation (Sigstore, keyless)
+  attestations: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build, and refuse if it differs from what the tag committed
+        run: |
+          node tools/build.mjs
+          git diff --exit-code -- dist/ || { echo "::error::dist/ in this tag is not what its source builds"; exit 1; }
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/ghostchat.html
+            dist/guide.html
+            dist/security.html
+            dist/legal.html
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sum=$(grep ' ghostchat.html$' dist/SHA256SUMS | cut -d' ' -f1)
+          printf '%s\n' \
+            "Single-file Ghost Chat, built by GitHub Actions from this tag." \
+            "" \
+            "**ghostchat.html** SHA-256: \`$sum\`" \
+            "" \
+            "Check it before opening it from disk:" \
+            '```' \
+            "sha256sum -c SHA256SUMS --ignore-missing" \
+            "gh attestation verify ghostchat.html --repo $GITHUB_REPOSITORY" \
+            '```' > notes.md
+          gh release create "$TAG" dist/ghostchat.html dist/guide.html dist/security.html dist/legal.html dist/SHA256SUMS --title "$TAG" --notes-file notes.md --verify-tag

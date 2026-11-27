@@ -36,7 +36,7 @@
     <div class="kicker">Legal</div>
     <h1>Privacy &amp; <span class="glow">terms</span></h1>
     <p class="lede">The short version: Ghost Chat has no accounts, keeps no messages, sets no cookies and runs no analytics. The longer version is below, in plain language.</p>
-    <p class="meta-line">Effective October 23, 2026 · Applies to the Ghost Chat site at w3bcooki3.github.io/ghostchat and copies built from this source</p>
+    <p class="meta-line">Effective November 26, 2026 · Applies to the Ghost Chat site at w3bcooki3.github.io/ghostchat and copies built from this source</p>
   </section>
 
   <div class="wrap legal">
@@ -59,6 +59,7 @@
         <ul>
           <li>No account, phone number, email address or contact list. You never sign up.</li>
           <li>No message content, files, names or avatars on any server. They exist only in the browsers in the conversation, encrypted end to end while in transit.</li>
+          <li>The one exception is a <strong>one-time note</strong> you choose to leave: it is stored on the relay, sealed with a key that exists only in the link, until it is opened (then it's deleted at once), deleted by you, or expires (after at most 3 days). The relay can't read it. After it's opened or deleted, a marker saying only that remains until the original expiry.</li>
           <li>No cookies, localStorage, IndexedDB or offline cache. Closing the tab removes everything on your side.</li>
           <li>No analytics, advertising, tracking pixels, fingerprinting or third-party scripts.</li>
         </ul>
@@ -70,7 +71,7 @@
           <li><strong>Timing and sizes</strong> of encrypted packets are visible to the relay and to network operators. Sizes are padded; constant-rate mode also hides timing.</li>
         </ul>
         <h3>Legal basis and retention</h3>
-        <p>Processing is limited to what is technically necessary to deliver the service you request (connecting you to the person you invited). Ghost Chat's relay holds a room only while a connection is open; its code writes no logs and Cloudflare's Workers Logs are switched off for it. Cloudflare still processes connection metadata on its network under its own policy. The site host and introduction server are operated by third parties under their own policies, listed below, and may keep standard server logs.</p>
+        <p>Processing is limited to what is technically necessary to deliver the service you request (connecting you to the person you invited). Ghost Chat's relay holds a room only while a connection is open, and a sealed one-time note only until it is opened, deleted or expires; its code writes no logs and Cloudflare's Workers Logs are switched off for it. Cloudflare still processes connection metadata on its network under its own policy. The site host and introduction server are operated by third parties under their own policies, listed below, and may keep standard server logs.</p>
         <h3>Your choices and rights</h3>
         <p>Because we hold no personal data about you, there is nothing for us to access, correct, export or delete on request. Depending on where you live, you may have rights under laws such as the GDPR or CCPA; for data held by the third-party services below, contact them directly. You can reduce what any party sees by choosing Maximum privacy, using a VPN or Tor, or hosting your own copy with your own servers.</p>
         <h3>Children</h3>
@@ -79,13 +80,14 @@
 
       <section id="third" aria-labelledby="thirdTitle">
         <h2 id="thirdTitle">Services involved</h2>
-        <div class="tbl-scroll">
+        <div class="tbl-scroll" tabindex="0" role="region" aria-label="Services table">
           <table>
             <thead><tr><th>Service</th><th>Role</th><th>What it can see</th></tr></thead>
             <tbody>
               <tr><td>GitHub Pages</td><td>Hosts the web page</td><td>Your IP address and the page you request, under GitHub's privacy statement. Never your room code: invite links keep it after the <code>#</code>, which browsers don't send.</td></tr>
-              <tr><td>PeerJS cloud server</td><td>Introduces the two browsers (signaling)</td><td>IP addresses, the room name, and connection details needed to set up WebRTC. Never keys or messages.</td></tr>
-              <tr><td>Public STUN servers</td><td>Cloudflare and Google STUN help each browser learn its public address</td><td>Your IP address, for a single lookup.</td></tr>
+              <tr><td>Cloudflare STUN</td><td>Helps each browser learn its public address</td><td>Your IP address, for a single lookup.</td></tr>
+              <tr><td>Cloudflare Workers</td><td>Runs Ghost Chat's introduction server, which lets two browsers find each other (signaling)</td><td>IP addresses, the room name, and the connection details needed to set up WebRTC, which include your network addresses. Never keys or messages. Nothing is kept once you disconnect.</td></tr>
+              <tr><td>Cloudflare Workers</td><td>Holds sealed one-time notes until they're opened, deleted or expire</td><td>Your IP address when you leave or open a note (also used, briefly, as the key of a counter that limits how many notes one address can leave), the note's rough size (rounded up to a fixed step) and when it's left and opened. Never its content or key.</td></tr>
               <tr><td>Cloudflare Workers</td><td>Runs Ghost Chat's relay, used when a direct link fails or for Maximum privacy</td><td>IP addresses (also used, briefly, as the key of a counter that limits how many connections one address can open), a hashed room identifier, which connection opened a room and how many are waiting in it, and timing and sizes of sealed packets, under Cloudflare's privacy policy. Never content.</td></tr>
             </tbody>
           </table>
@@ -131,12 +133,12 @@
 
       <section id="requests" aria-labelledby="reqTitle">
         <h2 id="reqTitle">Requests for data</h2>
-        <p>Ghost Chat is built so that there is nothing useful to hand over. We have no message content, no keys, no contact lists and no accounts. The relay keeps no records of past rooms. Requests concerning data held by GitHub, PeerJS or Cloudflare should be sent to those services. We will not add a backdoor, and the open-source code lets anyone check that.</p>
+        <p>Ghost Chat is built so that there is nothing useful to hand over. We have no message content, no keys, no contact lists and no accounts. The relay keeps no records of past rooms, and a one-time note is sealed with a key we never receive, so it can't be read or handed over in readable form. Requests concerning data held by GitHub or Cloudflare should be sent to those services. We will not add a backdoor, and the open-source code lets anyone check that.</p>
       </section>
 
       <section id="licenses" aria-labelledby="licTitle">
         <h2 id="licTitle">Open-source licenses</h2>
-        <div class="tbl-scroll">
+        <div class="tbl-scroll" tabindex="0" role="region" aria-label="Open-source components">
           <table>
             <thead><tr><th>Component</th><th>License</th><th>Copyright</th></tr></thead>
             <tbody>

@@ -38,10 +38,16 @@ That's it. Chat, send files, and close the tab when you're done.
 
 **Talk**
 - Messages with replies, reactions, edits (marked "edited") and delete for everyone or just for you.
-- **Disappearing messages** from 10 seconds to 1 hour, set once for everyone in the room.
+- **Disappearing messages** from 5 seconds to 24 hours (presets or a custom time), set once for everyone in the room.
 - **Unsend all mine** removes everything you sent from every screen. The host can also **clear the chat for everyone**.
 - Delivered and read receipts and a typing indicator, each of which you can turn off.
 - **Files up to 100 MB**, sent in encrypted pieces with a progress bar.
+
+**One-time notes**
+- **Leave a note for someone who isn't online**, with an optional file up to 2 MB. It's sealed in your browser and the key lives only in the link. Whoever opens the link first reads it, and it's deleted from the server in the same step. If nobody opens it, it deletes itself after 1 hour, 1 day or 3 days.
+- **If someone else opened it first, the real recipient is told** ("already opened") rather than shown nothing, so an intercepted link doesn't go unnoticed. The sender can also delete a note unread.
+- **Add a passphrase** so the link alone isn't enough. A wrong guess doesn't destroy the note; five wrong guesses do.
+- **See whether it was opened**, and when, from the note screen or later with a private check link that can't open the note.
 
 **Stay safe**
 - **Panic wipe:** the red **Wipe** button (hold it on a phone) or <kbd>Esc</kbd> three times on a keyboard. Everything is destroyed instantly, the other person's session ends at once, and the page leaves.

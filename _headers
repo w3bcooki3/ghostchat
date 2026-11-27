@@ -16,9 +16,9 @@
 # The app's CSP applies to the app only: dist/ghostchat.html and the info pages carry their own
 # hash-based <meta> CSPs, and a second, stricter header policy would block their inline code.
 /
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'none'; connect-src https://0.peerjs.com wss://0.peerjs.com wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 /index.html
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'none'; connect-src https://0.peerjs.com wss://0.peerjs.com wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
 # Pages are never cached, so a closed conversation can't come back from the back/forward cache
 # or a disk cache, and a fixed release reaches everyone on the next load.

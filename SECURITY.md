@@ -26,7 +26,7 @@ This document says exactly what Ghost Chat protects, how, and where its limits a
 - **A compromised device or browser:** malware, malicious extensions, screen capture, someone looking over your shoulder. No app can fix this.
 - **A room code that leaks before your peer joins.** The first person to prove the code is let in automatically (that's who the invite was for), so whoever holds a leaked code could get there first. After that, everyone who proves the code waits until the host admits them. Share codes over a channel you trust and compare safety numbers when it matters.
 - **Someone who steals a resumption secret from memory.** A device or memory compromise mid-conversation could let the attacker reconnect as either side later. The stable safety number would not reveal that. The panel's **Live keys** fingerprint shows the keys of the current connection.
-- **Metadata at the signaling server.** The default PeerJS server (`0.peerjs.com`) sees both IP addresses, the 5-character room ID, and when browsers connect. Run your own signaling server, and a VPN or Tor, to reduce this.
+- **Metadata at the signaling server.** The introduction server (`relay/signal.js`, run in the same Cloudflare Worker as the relay) sees both IP addresses, the 5-character room ID, the WebRTC connection details (which include network addresses), and when browsers connect. It keeps nothing after a browser disconnects. Its operator (whoever deploys the Worker, and Cloudflare) could observe this. A VPN or Tor reduces it.
 - **That you're connected at all.** Relays and your network see that a conversation exists, between which addresses, and for how long. Constant-rate mode hides the timing and amount of activity, not the session itself.
 - **Your IP address from your peer, by default.** Direct connections reveal each side's IP. **Maximum privacy** routes everything through the Ghost Chat relay (or a TURN server you add) instead.
 - **Metadata at the relay.** When the relay carries a conversation, its operator (Cloudflare and whoever deploys it) sees both IP addresses, timing and sizes, which connection opened a room and how many are waiting in it. It never sees the code, keys, names or content. No third-party TURN servers are used unless you configure one.
@@ -98,19 +98,39 @@ Messages carry a random 64-bit `mid`. The sender keeps each one in an outbox unt
 
 Files stream in 60 KiB chunks with backpressure. Receivers enforce the declared size, chunk order, full 60 KiB chunks (only the last may be shorter), a 100 MB cap, and at most 4 concurrent transfers per person; across the whole room, files being received at once are capped at 300 MB. Received files are always handled as opaque bytes (`application/octet-stream`).
 
+## One-time notes
+
+A note is for someone who isn't online. It is stored, sealed, on the relay Worker (`relay/drop.js`, one Durable Object per note) until it is opened once, deleted or expires.
+
+- The link is `…/#drop-<K>`, where K is 32 random bytes (base64url). The fragment is never sent to any server; the app takes it out of the address bar as soon as the page loads and keeps it only in memory.
+- From K, HKDF-SHA-256 (salt `ghostchat/drop/v1`) derives the note's 128-bit storage name (`id`), an AES-256-GCM key (`key`) and a 256-bit delete token (`delete`). The server sees the name, never K or the key, and stores only SHA-256 of the delete token.
+- Contents: a small JSON header (text, and the file's name and size) and the file's bytes, zero-padded so that IV + ciphertext + tag is exactly 1 KB, 4 KB, 16 KB, 64 KB, 256 KB, 1 MB or 2 MB. The AAD binds the ciphertext to its storage name, so it can't be moved to another name.
+- Opening (`POST /d/<id>/take`) is claimed before any storage access, returns the bytes and deletes them in the same request, so two simultaneous opens can't both succeed. An opened or deleted note leaves a marker (`opened` / `deleted`) until its original expiry, so nobody holding the link can put a different note back under the same name; the real recipient is told it was already opened.
+- Nothing is fetched until the recipient presses **Open**, so link previewers and prefetching can't burn a note.
+- **Optional passphrase** (`#drop-p-…` links). PBKDF2-SHA-256 (600,000 rounds, salt bound to the note's name) stretches it; HKDF over the link key and that output gives the AES key and an `auth` token. The server stores SHA-256(auth) and refuses to hand out the sealed bytes without it, so a stolen link opens nothing, a wrong guess doesn't destroy the note, and guessing happens only online: the fifth wrong guess destroys it (`locked`). Passphrases are NFKC-normalised and at least 4 characters.
+- **Status for the sender.** `POST /d/<id>/status` with the delete token answers `waiting`, or `opened`/`deleted`/`locked` with the time. The marker an opened note leaves keeps the delete token's hash for this. The app offers a **check link** (`#drop-s-…`: name + delete token, not the key) so the sender can check or delete from any device later; it cannot open the note.
+- An open that overlaps another one in progress is told to try again (409) rather than "not here".
+- Limits: 8,000 characters, files up to 2 MB minus 16 KB, expiry 1 hour, 1 day or 3 days, 10 new notes a minute per IP address (per Cloudflare location). Received files are handled like chat files: saved as opaque bytes, with a warning for types that can run code.
+- What a note does not protect against: whoever gets the link first can read it. Send links over a channel you trust; "already opened" tells you when that went wrong, after the fact.
+
 ## Verifying a release
 
-The single-file build is deterministic: the same source always produces byte-identical output, and CI fails if the committed `dist/ghostchat.html` doesn't match a fresh build. To check a copy you downloaded:
+The single-file build is deterministic: the same source always produces byte-identical output, and CI (`.github/workflows/ci.yml`) fails if the committed `dist/` doesn't match a fresh build.
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which tests and builds the tagged source, refuses to publish if the build differs from the committed `dist/`, signs a [build-provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) for each file (Sigstore, keyless) and publishes them with `SHA256SUMS` as a GitHub release. To check a copy you downloaded:
 
 ```bash
-sha256sum ghostchat.html          # compare with dist/SHA256SUMS in the release/commit you trust
-# or rebuild it yourself:
-git clone https://github.com/w3bcooki3/ghostchat && cd ghostchat && node tools/build.mjs && cat dist/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing                     # the file is the one released
+gh attestation verify ghostchat.html --repo w3bcooki3/ghostchat   # and GitHub Actions built it from this repo
+# or rebuild it yourself from the tag:
+git clone https://github.com/w3bcooki3/ghostchat && cd ghostchat && git checkout <tag> && npm ci && node tools/build.mjs && cat dist/SHA256SUMS
 ```
+
+A checked copy opened from disk (`file://`) doesn't depend on the website at all. It uses the same introduction server and relay, which accept the `null` origin a browser sends for local files.
 
 ## Hosting recommendations
 - Serve over HTTPS with the headers in [`_headers`](./_headers) (Netlify and Cloudflare Pages read it). They add `frame-ancestors 'none'`, which a `<meta>` CSP cannot set, and `Cache-Control: no-store` for the pages; the app also refuses to run inside a frame. Browsers enforce the header CSP and the `<meta>` CSP together, so keep them identical: `npm test` fails if they differ. GitHub Pages can't set headers; the CSP `<meta>` still applies there.
-- For privacy from the public signaling service, run your own signaling server (`npx peerjs --port 9000`) and your own TURN server (for example coturn). Then update `js/config.js` and the CSP `connect-src`.
+- Signaling and the relay are one Cloudflare Worker (`relay/`), free plan, no card. Deploy your own and point `js/config.js` and the CSP `connect-src` at it; see [`relay/README.md`](relay/README.md). A standard PeerJS server (`npx peerjs --port 9000`) also works, since the Worker speaks the same protocol.
 - Vendored code (no CDN in the trust path):
   - `vendor/peerjs-1.5.5.min.js`: npm `peerjs@1.5.5` (`dist/peerjs.min.js`, byte-identical except the trailing source-map comment), MIT.
   - `vendor/uqr-0.1.2.js`: npm `uqr@0.1.2` (`dist/index.mjs`, byte-identical), MIT. Draws QR codes; never sees anything but the invite link.

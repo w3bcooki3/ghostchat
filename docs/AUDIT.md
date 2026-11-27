@@ -132,3 +132,29 @@ Three independent reviews (crypto and protocol; interface and page security; rel
 - **Lobby traffic isn't constant-rate.** It is a few small messages while someone waits to be let in.
 - **A forged `LOCKED` frame from the relay** can make a first-time joiner fail with "room is full". This is denial of service only, and the relay can drop traffic anyway.
 - **Quotes in replies** keep up to 120 characters of the original message, so a quote can outlive a disappearing message.
+
+## Review and hardening (November 2026)
+
+A security, design and architecture review. No malicious or injected code was found: no HTML sinks, `eval` or obfuscation; the vendored PeerJS, uqr and ML-KEM builds match their npm releases (ML-KEM checked functionally on 200 random seeds); every outside address the code contacts is the signaling server, the relay, STUN, or google.com as the panic button's destination.
+
+| Severity | Finding | Fix |
+|---|---|---|
+| Medium (deployment) | **The documented CI didn't exist in the repository**, and neither did `.gitignore`; SECURITY.md said CI checked the committed build. | `.github/workflows/ci.yml` (unit tests, reproducible-build check, browser tests) and `.gitignore` added. A release workflow builds tagged versions on GitHub, refuses if the committed `dist/` differs, and signs a build-provenance attestation. The Security page explains how to check a copy and run it from disk. |
+| Medium (privacy) | **A third party introduced every pair of browsers.** The public PeerJS server saw IP addresses, the room name and connection details, with no uptime promise. | Signaling now runs in Ghost Chat's own free Worker (`relay/signal.js`, PeerJS-compatible, so the client is unchanged). It keeps nothing, limits sizes and rates, and answers heartbeats without running code (free). Browser tests run the real Worker code; the full suite also passed against `wrangler dev`. Google STUN removed; Cloudflare's remains. |
+| Low | **The committed single-file build was out of date** with the last CSS change. | Rebuilt; CI now fails when this happens. |
+| Low | **Emoji-only messages shrank to text size on wide screens** (`html.dock .bubble` overrode `.emoji-only`). | Fixed. |
+| Low | **Styles for a custom disappearing timer had no code behind them.** | Built: any whole number of seconds from 5 s to 24 h, set from the composer menu or the panel, accepted from peers only within that range. Durations now show exactly ("1 min 30 s"), not rounded. |
+| Low | **The panel's timer choice stayed checked after leaving a room.** | Reset on teardown. |
+| Design | The safety number showed twice on wide screens; the ciphertext strip took two lines on phones. | On wide screens with the panel open, the in-chat card shrinks to one line. On phones the strip starts hidden (one tap under Theme brings it back). |
+| Test | The invite-link focus check raced the app's deliberate 50 ms focus delay. | The test waits for focus instead. |
+
+**New: one-time notes.** Leave a sealed note (and a file up to 2 MB) for someone who isn't online; it opens once. The key lives only in the link's fragment; the server stores only padded ciphertext under a name derived from the key. Opening claims the note before any storage access and deletes it in the same request. An opened or deleted note leaves a marker until its original expiry, so a link-holder can't replace it unnoticed: the real recipient is told "already opened". Specified in SECURITY.md; unit tests cover sealing, tampering, races, replacement, deletion, expiry and limits; a browser test opens a note once on a phone and checks the file byte for byte.
+
+**Notes, second round.** Optional passphrase checked by the server before anything is handed out (wrong guesses don't burn the note; the fifth destroys it), so a leaked link alone opens nothing and guessing can only be done online. Senders can see whether and when a note was opened, now or later through a check link that carries the delete token but not the key. Overlapping opens get "try again" instead of "not here". An axe accessibility audit of home, every note screen and the chat's timer controls, on desktop and phone widths, is clean; it found the custom-timer form inside a `role="menu"` and an `aria-checked` on a plain button, both fixed (the timer popup is now a dialog containing the menu and the form).
+
+**Structure.** Link handling, sheets, appearance and notes moved out of `js/app.js` into modules under `js/ui/`. The rest of `app.js` shares chat state closely; splitting it further is a rewrite, left for when it's needed.
+
+**Known and accepted:**
+- **The introduction server sees the room name** (first 5 of 20 characters), as before. It lets a mistyped code fail fast with "wrong code" instead of waiting; the other 15 characters, which the encryption depends on, never leave the browsers.
+- **A single signaling object serves everyone.** Fine for the free plan's scale; shard by room name if it ever isn't.
+- **Whoever opens a note's link first reads it.** "Already opened" tells the intended recipient after the fact.

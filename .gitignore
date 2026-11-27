@@ -1,0 +1,9 @@
+node_modules/
+test-results/
+playwright-report/
+dist/ghostchat.test.html
+# Wrangler's local state and secrets
+.wrangler/
+relay/.wrangler/
+.dev.vars
+relay/.dev.vars

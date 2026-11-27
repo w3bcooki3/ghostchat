@@ -1,13 +1,15 @@
 // Deployment configuration.
 //
-// SIGNALING: the PeerJS server that introduces the two browsers. It sees peer
-// IDs, IP addresses and connection timing — never room secrets, keys or content
-// (see SECURITY.md). Self-host one with `npx peerjs --port 9000` and point this
-// at it; remember to update connect-src in index.html's Content-Security-Policy.
+// SIGNALING: the introduction server the two browsers meet on before connecting
+// directly. It sees peer IDs, IP addresses and connection timing — never room secrets,
+// keys or content (see SECURITY.md). It runs in the same free Cloudflare Worker as the
+// relay below (relay/signal.js, a PeerJS-compatible server), so no third party is
+// involved. Its origin (https://… for the ID request, wss://… for the socket) must be in
+// connect-src in index.html's Content-Security-Policy and in _headers.
 export const SIGNALING = {
-  host: '0.peerjs.com',
+  host: 'ghostchat-relay.mrsaini281-678.workers.dev',
   port: 443,
-  path: '/',
+  path: '/s/',
   secure: true,
   key: 'peerjs',
 };
@@ -32,13 +34,17 @@ export const RELAY_URL = 'wss://ghostchat-relay.mrsaini281-678.workers.dev';
 // if the direct attempt fails, or in "Hide my IP" mode, where the relay is what hides it).
 export const RELAY_AFTER_MS = 2500;
 
+// DROP_URL: where one-time notes wait to be opened (relay/drop.js, in the same Worker). It
+// holds only sealed bytes; the key is in the link. null hides the feature.
+export const DROP_URL = 'https://ghostchat-relay.mrsaini281-678.workers.dev';
+
 // PUBLIC_RELAY: also use the free, shared Open Relay TURN servers (metered.ca) as a WebRTC
 // fallback. Off by default: RELAY_URL above already covers networks that block direct
 // connections, and every TURN server you add is another company that sees users' IP
 // addresses and traffic timing. If you turn it on, list Open Relay (Metered) in legal.html.
 export const PUBLIC_RELAY = false;
 
-// ICE_SERVERS: `null` uses Cloudflare + Google STUN. Or list your own, e.g.
+// ICE_SERVERS: `null` uses Cloudflare STUN. Or list your own, e.g.
 // [{ urls: 'stun:stun.example.org:3478' },
 //  { urls: 'turns:turn.example.org:443?transport=tcp', username: 'u', credential: 'p' }]
 export const ICE_SERVERS = null;

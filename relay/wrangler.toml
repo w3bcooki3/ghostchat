@@ -5,15 +5,37 @@ main = "ws-relay.js"
 compatibility_date = "2025-06-01"
 
 [vars]
-ALLOWED_ORIGINS = "https://w3bcooki3.github.io"
+# Sites allowed to use this Worker from a browser. "null" is what a browser sends for a page
+# opened from disk, so the checked single-file release (dist/ghostchat.html) works too. It is
+# also what sandboxed frames send; that's no wider than what any script can already do, and
+# the per-IP and per-connection limits apply either way.
+ALLOWED_ORIGINS = "https://w3bcooki3.github.io,null"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "Room"
 
+# Signaling (the introduction server the browsers meet on before connecting directly).
+[[durable_objects.bindings]]
+name = "SIGNAL"
+class_name = "Signal"
+
+# One-time notes (sealed, opened once, at most 3 days).
+[[durable_objects.bindings]]
+name = "DROPS"
+class_name = "Drop"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Signal"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Drop"]
 
 # Per-IP limit on new connections: 60 a minute per Cloudflare location (a busy group behind
 # one office NAT stays well under it). Needs Wrangler 4.36+. If a deploy ever reports that
@@ -24,6 +46,15 @@ name = "UPGRADES"
 namespace_id = "7001"
   [ratelimits.simple]
   limit = 60
+  period = 60
+
+# One-time notes each address may create: 10 a minute per Cloudflare location (each note is
+# stored until it's opened, deleted or expires, so this keeps one sender from filling storage).
+[[ratelimits]]
+name = "DROP_RATE"
+namespace_id = "7002"
+  [ratelimits.simple]
+  limit = 10
   period = 60
 
 # The relay keeps no logs: its code logs nothing, and Workers Logs stay off.

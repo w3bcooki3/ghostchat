@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'none'; connect-src https://0.peerjs.com wss://0.peerjs.com wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F1F0EC">
@@ -49,6 +49,7 @@
       </div>
     <button id="createBtn" class="btn btn-primary btn-xl" type="button">Start a private chat</button>
     <button id="openJoinBtn" class="btn btn-glass btn-xl" type="button">Join with a code</button>
+    <button id="dropBtn" class="drop-cta" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Leave a one-time note</span></button>
     <p class="dock-foot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Encrypted. No account. Nothing stored.</p>
     <nav class="home-links" aria-label="About Ghost Chat"><a href="guide.html">How it works</a><a href="security.html">Security</a><a href="legal.html">Privacy &amp; terms</a></nav>
   </section>
@@ -106,6 +107,105 @@
       </button>
     </section>
 
+  </div>
+</main>
+
+<!-- ───────────── One-time note: write ───────────── -->
+<main id="dropScreen" class="screen" aria-labelledby="dropTitle">
+  <div class="join-wrap">
+    <header class="join-top">
+      <button id="dropBack" class="icon-btn" type="button" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="brand brand-sm"><svg class="brand-glyph" viewBox="0 0 40 48" aria-hidden="true"><path fill-rule="evenodd" d="M20 0C9 0 0 9 0 20v28l6.7-5 6.6 5 6.7-5 6.7 5 6.6-5 6.7 5V20C40 9 31 0 20 0Zm-7 16a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm14 0a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>Ghost Chat</div>
+      <a class="icon-btn" href="security.html" aria-label="Who can read what, and what Ghost Chat can't protect"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></a>
+    </header>
+    <section id="dropCompose" class="join-main">
+      <h1 id="dropTitle" class="join-title">Leave a one-time note</h1>
+      <p class="join-sub">For someone who isn't online right now. They can open it once, then it's gone.</p>
+      <form id="dropForm" class="drop-form" autocomplete="off" novalidate>
+        <label class="sr" for="dropText">Your note</label>
+        <textarea id="dropText" class="input drop-text" rows="6" spellcheck="false" placeholder="Write something only they should read"></textarea>
+        <div class="drop-row">
+          <button id="dropAttach" class="paste-btn" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.3 3.3 0 0 1 4.7 4.7L10.2 18.7a1.7 1.7 0 0 1-2.4-2.4L15.5 8.6"/></svg>Attach a file</button>
+          <input id="dropFile" type="file" hidden>
+          <span id="dropFileInfo" class="help drop-file-line" aria-live="polite"></span>
+          <span id="dropCount" class="help drop-count" aria-live="off"></span>
+        </div>
+        <div class="drop-ttl">
+          <span id="dropTtlLabel" class="join-me-h">If nobody opens it, delete it after</span>
+          <div id="dropTtl" class="seg drop-seg" role="radiogroup" aria-labelledby="dropTtlLabel"></div>
+        </div>
+        <div class="drop-pass">
+          <label class="toggle"><input id="dropPassOn" type="checkbox" aria-controls="dropPass"><span class="toggle-ui" aria-hidden="true"></span><span>Also require a passphrase <em>Then the link alone isn't enough. Share the passphrase a different way, for example by voice.</em></span></label>
+          <input id="dropPass" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Passphrase, at least 4 characters" aria-label="Passphrase" hidden>
+        </div>
+        <p id="dropErr" class="drop-err" role="alert" hidden></p>
+        <button id="dropCreate" class="btn btn-primary btn-xl" type="submit">Create link</button>
+        <p class="drop-note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Sealed in your browser before it's sent. The server holds only scrambled bytes until the note is opened or expires; the key exists only in the link.</p>
+      </form>
+    </section>
+    <section id="dropDone" class="join-main" hidden>
+      <h1 class="join-title">Your note is ready</h1>
+      <p class="join-sub">Send this link over a channel you trust. Whoever opens it first can read it, and then it's gone.</p>
+      <div class="drop-link-box"><code id="dropLink" class="drop-url"></code></div>
+      <div class="drop-actions">
+        <button id="dropCopy" class="btn btn-primary" type="button">Copy link</button>
+        <button id="dropQrBtn" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="dropQr">Show QR</button>
+        <button id="dropDelete" class="btn btn-ghost btn-danger-ghost" type="button">Delete it now</button>
+      </div>
+      <div id="dropQr" class="drop-qr" hidden></div>
+      <p id="dropPassNote" class="drop-note" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>It also needs the passphrase. Send that separately; five wrong tries destroy the note.</p>
+      <p id="dropExpiry" class="help"></p>
+      <div class="drop-status-row">
+        <button id="dropStatusBtn" class="btn btn-ghost btn-sm" type="button">Was it opened?</button>
+        <span id="dropStatus" class="help" aria-live="polite"></span>
+      </div>
+      <p class="drop-note">To check later, or from another device, keep a <button id="dropCheckCopy" class="drop-inline" type="button">check link</button> for yourself. It shows whether the note was opened and can delete it, but can't open it.</p>
+      <p class="drop-note">This link is shown only now. When you leave this screen it's gone from here too, so copy it first.</p>
+      <button id="dropAnother" class="btn btn-glass" type="button">Write another note</button>
+    </section>
+  </div>
+</main>
+
+<!-- ───────────── One-time note: open ───────────── -->
+<main id="dropOpen" class="screen" aria-labelledby="dropOpenTitle">
+  <div class="join-wrap">
+    <header class="join-top">
+      <button id="dropOpenBack" class="icon-btn" type="button" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="brand brand-sm"><svg class="brand-glyph" viewBox="0 0 40 48" aria-hidden="true"><path fill-rule="evenodd" d="M20 0C9 0 0 9 0 20v28l6.7-5 6.6 5 6.7-5 6.7 5 6.6-5 6.7 5V20C40 9 31 0 20 0Zm-7 16a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm14 0a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>Ghost Chat</div>
+      <a class="icon-btn" href="security.html" aria-label="Who can read what, and what Ghost Chat can't protect"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></a>
+    </header>
+    <section id="dropKnock" class="join-main">
+      <div class="join-key" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></div>
+      <h1 id="dropOpenTitle" class="join-title">Someone left you a note</h1>
+      <p class="join-sub">It can be opened once. Opening it deletes it from the server, so read it somewhere private.</p>
+      <form id="dropOpenForm" class="drop-form" autocomplete="off" novalidate>
+        <div id="dropOpenPassRow" class="drop-pass" hidden>
+          <label for="dropOpenPass" class="join-me-h">The sender set a passphrase</label>
+          <input id="dropOpenPass" class="input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Passphrase">
+        </div>
+        <p id="dropOpenErr" class="drop-err" role="alert" hidden></p>
+        <button id="dropReveal" class="btn btn-primary btn-xl" type="submit">Open the note</button>
+      </form>
+    </section>
+    <section id="dropCheck" class="join-main" hidden>
+      <h1 id="dropCheckTitle" class="join-title" tabindex="-1">Your note</h1>
+      <p class="join-sub">This is your check link for a note you left. It can't open the note.</p>
+      <p id="dropCheckState" class="drop-err" aria-live="polite"></p>
+      <div class="drop-actions">
+        <button id="dropCheckAgain" class="btn btn-ghost" type="button">Check again</button>
+        <button id="dropCheckDelete" class="btn btn-ghost btn-danger-ghost" type="button">Delete it now</button>
+      </div>
+    </section>
+    <section id="dropShown" class="join-main" hidden>
+      <h1 id="dropShownTitle" class="join-title" tabindex="-1">The note</h1>
+      <p class="join-sub">It's been deleted from the server. It stays on this screen until you leave it or close the tab.</p>
+      <div id="dropBody" class="drop-body"></div>
+      <div id="dropFileCard" class="drop-file" hidden></div>
+      <div class="drop-actions">
+        <button id="dropCopyText" class="btn btn-ghost" type="button">Copy text</button>
+        <button id="dropForget" class="btn btn-primary" type="button">Done, clear it</button>
+      </div>
+    </section>
   </div>
 </main>
 
@@ -260,7 +360,7 @@
       <input id="fileInput" type="file" multiple hidden>
       <div class="composer-field">
         <textarea id="input" rows="1" maxlength="8000" placeholder="Message" aria-label="Message"></textarea>
-        <button id="timerBtn" class="timer-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="timerMenu" aria-label="Disappearing messages: off" title="Disappearing messages">
+        <button id="timerBtn" class="timer-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="timerMenu" aria-label="Disappearing messages: off" title="Disappearing messages">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg><span id="timerBadge" class="timer-badge" hidden></span>
         </button>
       </div>
@@ -268,7 +368,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
       </button>
     </div>
-    <div id="timerMenu" class="timer-menu" role="menu" aria-label="Disappearing messages, for everyone" hidden><p class="tm-h">Disappear after reading, for everyone</p></div>
+    <div id="timerMenu" class="timer-menu" role="dialog" aria-label="Disappearing messages, for everyone" hidden><p class="tm-h" aria-hidden="true">Disappear after reading, for everyone</p></div>
     <div class="composer-hint"><span class="enc-for"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="encFor">End-to-end encrypted</span></span><span class="kb-hint"><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span></div>
   </footer>
 

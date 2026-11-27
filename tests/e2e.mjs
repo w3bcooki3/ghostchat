@@ -1,8 +1,9 @@
 // End-to-end tests: real Chromium instances talking over real WebRTC through a
-// local PeerJS signaling server. Run: npm run test:e2e
+// local signaling server (the real Worker code, relay/signal.js). Run: npm run test:e2e
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,8 +16,12 @@ function run(cmd, args, env) {
   procs.push(p);
   return new Promise((res) => { p.stdout.on('data', (d) => { if (/on|serving/.test(String(d))) res(); }); setTimeout(res, 3000); });
 }
-await run('node', ['tests/peerserver.cjs'], { PORT: SIG });
-await run('node', ['tests/serve.mjs'], { PORT: WEB, TEST_SIGNAL_PORT: SIG, TEST_DEAD_MS: 6000 });
+// Signaling: the real Worker code by default; GC_SIGNAL=peer runs the reference PeerJS server.
+const PEER = process.env.GC_SIGNAL === 'peer';
+// GC_SIGNAL=external: something is already listening on the signaling port, such as the real
+// Worker under `npx wrangler dev --port 9311` in relay/.
+if (process.env.GC_SIGNAL !== 'external') await run('node', [PEER ? 'tests/peerserver.cjs' : 'tests/signal-shim.mjs'], { PORT: SIG });
+await run('node', ['tests/serve.mjs'], { PORT: WEB, TEST_SIGNAL_PORT: SIG, TEST_SIGNAL_PATH: PEER ? '/gc' : '/s/', TEST_DEAD_MS: 6000 });
 
 const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const problems = [];
@@ -434,8 +439,104 @@ await test('invite link fragment is consumed and removed from the address bar', 
   const boxes = await P.$$eval('.code-box', (b) => b.map((x) => x.value).join('-'));
   assert(boxes === 'ABCDE-FGHJK-MNPQR-STUVW', 'code not prefilled: ' + boxes);
   assert(/invited/.test(await P.textContent('#joinTitle')), 'invite heading');
-  assert(await P.evaluate(() => document.activeElement.id) === 'joinName', 'invited without a name yet: the name field is ready to type in');
+  // The app moves focus a moment after the screen appears (50 ms), so wait for it rather than race it.
+  assert(await P.waitForFunction(() => document.activeElement?.id === 'joinName', null, { timeout: 2000 }).then(() => true, () => false), 'invited without a name yet: the name field is ready to type in');
   await P.context().close();
+});
+
+await test('one-time note: written on a desktop, opened once on a phone, file byte-exact; a second open is told', async () => {
+  const S = await page('Sender', { width: 1280, height: 800 });
+  await S.goto(BASE);
+  await S.click('#dropBtn');
+  await S.waitForSelector('#dropScreen.is-on');
+  assert(await S.evaluate(() => document.activeElement.id) === 'dropText' || await S.waitForFunction(() => document.activeElement?.id === 'dropText', null, { timeout: 2000 }).then(() => true, () => false), 'the note field is ready to type in');
+  await S.fill('#dropText', 'The door code is 4417.\nPlan: https://example.org/plan');
+  const file = Buffer.from(Array.from({ length: 200000 }, (_, i) => (i * 7 + 3) & 255));
+  await S.setInputFiles('#dropFile', { name: 'plan.pdf', mimeType: 'application/pdf', buffer: file });
+  assert(await S.waitForFunction(() => /plan\.pdf/.test(document.getElementById('dropFileInfo').textContent), null, { timeout: 3000 }).then(() => true, () => false), 'attachment listed');
+  await S.click('#dropTtl [data-ttl="3600"]');
+  await S.click('#dropCreate');
+  await S.waitForSelector('#dropDone:not([hidden])', { timeout: 10000 });
+  const link = (await S.textContent('#dropLink')).trim();
+  assert(/#drop-[A-Za-z0-9_-]{43}$/.test(link), 'link carries the key in the fragment: ' + link.replace(/#.*/, '#…'));
+  assert(await S.inputValue('#dropText') === '', 'the draft is cleared once sealed');
+
+  const R = await page('Recipient', { width: 390, height: 844 });
+  const requests = [];
+  R.on('request', (r) => requests.push(r.url()));
+  await R.goto(link);
+  await R.waitForSelector('#dropOpen.is-on');
+  assert(!R.url().includes('#'), 'the key leaves the address bar at once');
+  assert(!requests.some((u) => u.includes('/d/')), 'nothing is fetched (or burned) until the person chooses to open it');
+  await R.click('#dropReveal');
+  await R.waitForSelector('#dropShown:not([hidden])', { timeout: 10000 });
+  assert(requests.every((u) => !u.includes('#') && !/drop-/.test(u)), 'the key is never sent anywhere');
+  assert(await R.textContent('#dropBody') === 'The door code is 4417.\nPlan: https://example.org/plan', 'text arrives intact');
+  assert(await R.locator('#dropBody a').count() === 1, 'links are clickable (through the usual check)');
+  const [dl] = await Promise.all([R.waitForEvent('download'), R.click('#dropFileCard a')]);
+  assert(sha(fs.readFileSync(await dl.path())) === sha(file) && dl.suggestedFilename() === 'plan.pdf', 'file byte-exact');
+  await R.click('#dropForget');
+  await R.waitForSelector('#home.is-on');
+  assert(await R.textContent('#dropBody') === '', 'cleared from the screen');
+
+  const T = await page('Third', { width: 390, height: 844 });
+  await T.goto(link);
+  await T.click('#dropReveal');
+  await T.waitForSelector('#dropOpenErr:not([hidden])', { timeout: 10000 });
+  assert(/already been opened/.test(await T.textContent('#dropOpenErr')), 'a second open is told it was already opened');
+  assert(await T.isHidden('#dropReveal'), 'and can\'t retry');
+
+  // The sender can delete a note unread.
+  await S.click('#dropAnother');
+  await S.fill('#dropText', 'never mind');
+  await S.click('#dropCreate');
+  await S.waitForSelector('#dropDone:not([hidden])', { timeout: 10000 });
+  const link2 = (await S.textContent('#dropLink')).trim();
+  await S.click('#dropDelete'); await S.click('#dialogOk');
+  await S.waitForSelector('#dropCompose:not([hidden])');
+  await T.goto(link2); await T.click('#dropReveal');
+  await T.waitForSelector('#dropOpenErr:not([hidden])', { timeout: 10000 });
+  assert(/deleted/.test(await T.textContent('#dropOpenErr')), 'a deleted note says so');
+  for (const p of [S, R, T]) await p.context().close();
+});
+
+await test('one-time note with a passphrase: a wrong guess keeps it, the right one opens it; the sender\'s check link sees it opened', async () => {
+  const S = await page('Sender', { width: 1280, height: 800 });
+  await S.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+  await S.goto(BASE);
+  await S.click('#dropBtn');
+  await S.fill('#dropText', 'Safe: 31-4-15');
+  await S.click('label:has(#dropPassOn)');
+  await S.fill('#dropPass', 'river stone');
+  await S.click('#dropCreate');
+  await S.waitForSelector('#dropDone:not([hidden])', { timeout: 15000 });
+  const link = (await S.textContent('#dropLink')).trim();
+  assert(/#drop-p-/.test(link) && !link.includes('river'), 'the link marks a passphrase and doesn\'t contain it');
+  assert(await S.inputValue('#dropPass') === '', 'the passphrase field is cleared');
+  await S.click('#dropCheckCopy');
+  const check = await S.evaluate(() => navigator.clipboard.readText());
+  assert(/#drop-s-[A-Za-z0-9_-]{64}$/.test(check), 'check link copied');
+
+  const C = await page('Checker', { width: 390, height: 844 });
+  await C.goto(check);
+  await C.waitForFunction(() => /Not opened yet/.test(document.getElementById('dropCheckState').textContent), null, { timeout: 10000 });
+
+  const R = await page('Recipient', { width: 390, height: 844 });
+  await R.goto(link);
+  await R.waitForSelector('#dropOpenPassRow:not([hidden])');
+  await R.fill('#dropOpenPass', 'river stones');
+  await R.press('#dropOpenPass', 'Enter');
+  await R.waitForFunction(() => /4 tries left/.test(document.getElementById('dropOpenErr').textContent), null, { timeout: 15000 });
+  assert(await R.isVisible('#dropReveal'), 'can try again');
+  await R.fill('#dropOpenPass', 'river stone');
+  await R.press('#dropOpenPass', 'Enter');
+  await R.waitForSelector('#dropShown:not([hidden])', { timeout: 15000 });
+  assert(await R.textContent('#dropBody') === 'Safe: 31-4-15', 'opened with the right passphrase');
+
+  await C.click('#dropCheckAgain');
+  await C.waitForFunction(() => /^Opened at /.test(document.getElementById('dropCheckState').textContent), null, { timeout: 10000 });
+  assert(await C.isHidden('#dropCheckDelete'), 'nothing left to delete');
+  for (const p of [S, C, R]) await p.context().close();
 });
 
 await test('panic wipe destroys the page and leaves', async () => {

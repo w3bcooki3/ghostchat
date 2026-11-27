@@ -21,6 +21,9 @@
 // Deploy (Workers free plan): see relay/README.md. Set ALLOWED_ORIGINS to your site's
 // origin(s), comma-separated, e.g. "https://<you>.github.io".
 
+export { Signal } from './signal.js';
+export { Drop } from './drop.js';
+
 const MAX_FRAME = 66 * 1024;          // largest Ghost Chat frame is ~65.6 KB
 const MAX_CONTROL = 64;               // longest control message: {"t":"accept","id":255}
 const MAX_JOINERS = 8;                // joiners per room at once (people waiting to be let in, plus handshakes)
@@ -165,18 +168,42 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/' || url.pathname === '/health') return new Response('ghostchat relay ok', { headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
     const m = url.pathname.match(/^\/r\/([0-9a-f]{32})$/);
-    if (!m) return new Response('not found', { status: 404 });
+    const sig = url.pathname === '/s/peerjs' || url.pathname === '/s/peerjs/id';
+    const drop = url.pathname.match(/^\/d\/([0-9a-f]{32})(\/(?:take|delete|status))?$/);
+    if (!m && !sig && !drop) return new Response('not found', { status: 404 });
     // Stops other websites from using the relay from a browser. It does NOT stop scripts or
     // other non-browser clients, which can send any Origin; the limits below and in Room do.
     const origin = request.headers.get('Origin') || '';
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (!allowed.includes(origin) && !allowed.includes('*')) return new Response('origin not allowed', { status: 403 });
+    if (sig && !env.SIGNAL) return new Response('signaling not set up on this relay', { status: 404 });
+    // One-time notes: create, open (take) or delete. Plain POSTs with no custom headers, so
+    // browsers send them without a preflight; the answer carries CORS for the allowed origin.
+    if (drop) {
+      if (!env.DROPS) return new Response('notes not set up on this relay', { status: 404 });
+      if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
+      const limiter = env.DROP_RATE || env.UPGRADES;
+      if (!drop[2] && limiter) {
+        const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+        try { const { success } = await limiter.limit({ key: 'drop:' + ip }); if (!success) return new Response('too many notes, slow down', { status: 429, headers: { 'access-control-allow-origin': origin, vary: 'Origin' } }); } catch {}
+      }
+      const r = await env.DROPS.get(env.DROPS.idFromName(drop[1])).fetch(request);
+      const h = new Headers(r.headers);
+      h.set('access-control-allow-origin', origin); h.set('vary', 'Origin');
+      return new Response(r.body, { status: r.status, headers: h });
+    }
+    // A fresh random peer ID for a joiner (PeerJS asks for one before connecting).
+    if (url.pathname === '/s/peerjs/id') {
+      if (request.method !== 'GET') return new Response('method not allowed', { status: 405 });
+      return new Response(crypto.randomUUID(), { headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': origin, vary: 'Origin' } });
+    }
     // Per-IP limit on new connections (Workers rate-limit binding; see wrangler.toml). The IP
     // is only used as the counter key, never stored or logged by this code.
     if (env.UPGRADES) {
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
       try { const { success } = await env.UPGRADES.limit({ key: 'upgrade:' + ip }); if (!success) return new Response('too many connections, slow down', { status: 429 }); } catch {}
     }
+    if (sig) return env.SIGNAL.get(env.SIGNAL.idFromName('signal')).fetch(request);
     return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request);
   },
 };

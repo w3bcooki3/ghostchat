@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/51UcYAVCDMgBTJSL3dvQcmY+PnXKbGOzweMdOWJZ+Q=' 'sha256-RVzxN0YX1aHUVt36iXWM5w4qqALEb9F02KeMvzyAajM='; style-src 'sha256-KiAVDqpr0uduAD1CzPqnJy/WSmmEDw0Ipi/hnXpWZEw='; font-src data:; img-src blob: data:; media-src 'none'; connect-src https://0.peerjs.com wss://0.peerjs.com wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/51UcYAVCDMgBTJSL3dvQcmY+PnXKbGOzweMdOWJZ+Q=' 'sha256-XYLec0wH0b0Jeroczocj5RvfVX1/098Ssre9N7YrHW8='; style-src 'sha256-u0g1OGL3nDo8kaPiQKn7nAm6/lzL8f7cRbnvx9r/SMU='; font-src data:; img-src blob: data:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F1F0EC">
@@ -407,8 +407,8 @@ a.icon-btn { text-decoration: none; }
 .priv-chip.is-max { color: var(--ecto); border-color: var(--ecto-line); background: color-mix(in srgb, var(--ecto) 10%, transparent); }
 
 /* ───────── Join screen (Code Pad) ───────── */
-#joinScreen.is-on { display: flex; justify-content: center; height: 100dvh; overflow-y: auto; }
-#joinScreen.is-on::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 55% at 50% 40%, color-mix(in srgb, var(--ink) 72%, transparent), color-mix(in srgb, var(--ink) 30%, transparent) 75%, transparent); }
+#joinScreen.is-on, #dropScreen.is-on, #dropOpen.is-on { display: flex; justify-content: center; height: 100dvh; overflow-y: auto; }
+#joinScreen.is-on::before, #dropScreen.is-on::before, #dropOpen.is-on::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 55% at 50% 40%, color-mix(in srgb, var(--ink) 72%, transparent), color-mix(in srgb, var(--ink) 30%, transparent) 75%, transparent); }
 .join-wrap { width: min(480px, 100%); min-height: 100%; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-left, 0px)) calc(16px + var(--safe-b)); }
 .join-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
 .join-top .icon-btn, .trust-icon { width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--hull) 55%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--fog); }
@@ -1056,7 +1056,7 @@ html.dock-collapsed .chat-head, html.dock-collapsed .messages, html.dock-collaps
 html.dock .panel:not([hidden]) { animation: dockIn .32s var(--ease); }
 @keyframes dockIn { from { transform: translateX(40px); opacity: 0; } }
 #chat.is-on { transition: padding-right .32s var(--ease); }
-html.dock .bubble { font-size: 16px; }
+html.dock .bubble:not(.emoji-only) { font-size: 16px; }
 
 @media (prefers-reduced-motion: reduce) {
   .gone, .ghost-blink, .hs-stage.is-waiting .hs-them, .status-pill, .home-intro .lede, .home-panel { animation: none !important; opacity: 1; filter: none; }
@@ -1199,6 +1199,10 @@ html.dock .chat-body .watermark { right: 0; }
 @media (max-width: 640px) { .wm-mark { width: 120px; } .wm-by { font-size: 10px; letter-spacing: .28em; } .wm-by i { width: 18px; } }
 @media (prefers-reduced-motion: reduce) { .wm-ghost, .wm-eyes ellipse, .wm-halo, .wm-word { animation: none !important; } .wm-halo { opacity: .6; } }
 #chat.panel-shown .sn-card .sn-open { display: none; }
+.sn-card-where { display: none; }
+html.dock #chat.panel-shown .sn-card { gap: 0; padding-block: 10px; }
+html.dock #chat.panel-shown .sn-card .sn-card-grid, html.dock #chat.panel-shown .sn-card .sn-card-desc { display: none; }
+html.dock #chat.panel-shown .sn-card .sn-card-where { display: inline; }
 .home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-top: 2px; font-size: 13px; }
 .home-links a { padding: 4px 8px; border-radius: 8px; color: var(--fog); text-decoration: none; }
 .home-links a:hover { color: var(--ecto); background: var(--ecto-dim); }
@@ -1292,7 +1296,7 @@ html, body { overscroll-behavior: none; }
    controls. Colours come only from the theme variables at the top of this file. */
 body { background: var(--ink) radial-gradient(var(--grid) 1px, transparent 1.4px) 0 0 / 16px 16px; color: var(--paper); font-family: var(--f-ui); }
 .backdrop, .fog { display: none !important; }
-#home.is-on::before, #joinScreen.is-on::before, #chat.is-on::before { display: none; }
+#home.is-on::before, #joinScreen.is-on::before, #dropScreen.is-on::before, #dropOpen.is-on::before, #chat.is-on::before { display: none; }
 #chat.is-on { background: color-mix(in srgb, var(--ink) 55%, transparent); }
 .home-mark-text { visibility: visible; background: none; -webkit-background-clip: border-box; background-clip: border-box; color: color-mix(in srgb, var(--paper) 9%, transparent); }
 .home-mark { font: 900 var(--mark)/.8 var(--f-display); }
@@ -1642,8 +1646,8 @@ html[data-type="mono"] :is(.qa-txt b, .pp-text b, .kn-text b, .sn-who) { font-we
 @media (min-width: 641px) and (min-height: 561px) {
   .join-wrap { width: min(500px, 100%); }
   .join-top { margin-bottom: auto; }
-  .join-main { flex: 0 0 auto; padding: 40px 0 0; }
-  .join-bottom { margin-bottom: auto; padding-top: 20px; }
+  /* the form sits in the middle of the window, not pushed to the bottom */
+  .join-main { flex: 0 0 auto; margin-bottom: auto; padding: 24px 0 68px; }
   .join-sub { font-size: 16px; color: var(--fog-2); }
 }
 .join-main .help { font-size: 13px; color: var(--fog); }
@@ -1802,6 +1806,22 @@ html #chat .tm-h { margin: 4px 10px 6px; font: 600 11.5px var(--f-ui); color: va
 html #chat .tm-item { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--paper); font: 500 14px var(--f-ui); text-align: left; cursor: pointer; }
 html #chat .tm-item:hover, html #chat .tm-item:focus-visible { background: var(--hull-2); }
 html #chat .tm-item[aria-checked="true"]::after { content: '✓'; color: var(--ecto); font-weight: 800; }
+/* custom disappearing timer: a number, a unit and Set */
+.tm-custom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 6px; padding: 6px 4px 4px; }
+.tm-custom[hidden] { display: none; }
+html #chat .timer-menu { width: 290px; max-width: calc(100vw - 24px); }
+.tm-custom select.tm-unit { width: 100%; }
+.tm-custom .tm-num, .tm-custom .tm-unit { min-width: 0; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--hull-2); color: var(--paper); font: 500 14px var(--f-ui); }
+.tm-custom .tm-num:focus-visible, .tm-custom .tm-unit:focus-visible { outline: 2px solid var(--ecto); outline-offset: 1px; }
+.tm-custom .tm-set { height: 36px; padding: 0 14px; border-radius: 9px; border: 0; background: var(--paper); color: var(--ink); font: 700 13px var(--f-ui); cursor: pointer; }
+.tm-custom .tm-note { grid-column: 1 / -1; margin: 0; font: 500 12px/1.4 var(--f-ui); color: var(--fog); }
+.tm-custom .tm-note.is-bad { color: var(--signal); }
+html #chat .tm-custom-btn[aria-checked="true"] { color: var(--paper); }
+.timer-options-wrap { display: grid; gap: 6px; }
+.timer-options-wrap .seg { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.timer-options-wrap .seg-custom { justify-self: stretch; }
+.timer-options-wrap .seg-custom.is-on { background: var(--paper); color: var(--ink); }
+html #chat .tm-list { display: grid; gap: 1px; }
 html #chat .composer-hint { display: flex; justify-content: space-between; gap: 12px; margin: 7px 4px 0; font: 500 12px var(--f-ui); color: var(--fog); }
 html #chat .enc-for { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 html #chat .enc-for > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1954,6 +1974,55 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
 .join-me-top .priv-chip { min-height: 32px; padding: 0 10px; font-size: 13px; }
 .join-me-top .priv-chip::before { content: 'Privacy:'; margin-right: 2px; font-weight: 500; color: var(--fog); }
 @media (max-width: 640px) and (max-height: 700px) { .join-key { display: none; } .join-me { gap: 8px; padding: 10px 12px; margin: 2px 0 8px; } .join-av, .join-name .input { height: 44px; } .join-av { width: 44px; } }
+/* join on short laptop windows: drop the key badge and tighten so nothing scrolls */
+@media (min-width: 641px) and (max-height: 800px) {
+  .join-key { display: none; }
+  .join-main { gap: 12px; padding: 12px 0 44px; }
+  .join-me { margin: 2px 0 8px; }
+}
+
+/* ── one-time notes ── */
+.drop-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 6px; border: 0; background: none; color: var(--fog); font: 500 14px var(--f-ui); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+.drop-cta:hover, .drop-cta:focus-visible { color: var(--paper); text-decoration-color: var(--ecto); }
+.drop-cta .ico { width: 16px; height: 16px; color: var(--ecto); }
+.drop-cta[hidden] { display: none; }
+@media (min-width: 641px) { .home-panel .drop-cta { grid-column: 1 / -1; justify-self: start; } }
+.drop-form { display: grid; gap: 12px; }
+.drop-text { width: 100%; min-height: 150px; padding: 12px 14px; resize: vertical; font-size: 15px; line-height: 1.5; }
+.drop-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.drop-file-line { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; }
+.drop-file-line:empty { display: none; }
+.drop-fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper); }
+.drop-unattach { border: 0; background: none; padding: 0 2px; color: var(--ecto); font: inherit; cursor: pointer; }
+.drop-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.drop-ttl { display: grid; gap: 8px; }
+.seg.drop-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.drop-err { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--hull); font-size: 14px; color: var(--paper); }
+.drop-err.is-warn { border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red-text); }
+.drop-err[hidden] { display: none; }
+.drop-note { display: flex; gap: 8px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--fog); }
+.drop-note .ico { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--ecto); }
+.drop-link-box { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ecto-line); background: var(--hull); }
+.drop-url { display: block; font: 500 13px/1.5 var(--f-mono); color: var(--paper); word-break: break-all; user-select: all; }
+.drop-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.drop-actions .btn { flex: 1 1 auto; }
+.drop-qr { width: min(240px, 70vw); padding: 12px; border-radius: 14px; background: #fff; }
+.drop-qr[hidden] { display: none; }
+.drop-qr svg { display: block; width: 100%; height: auto; }
+.drop-body { max-height: 50vh; overflow: auto; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--hull); font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--paper); }
+.drop-body[hidden], .drop-file[hidden] { display: none; }
+.drop-body a { color: var(--ecto); }
+.drop-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--hull); }
+.drop-file.is-risky { border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+.drop-file-info { display: grid; gap: 2px; min-width: 0; }
+.drop-file-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop-file-info span { font-size: 13px; color: var(--fog); }
+#dropShownTitle:focus { outline: none; }
+
+.drop-pass { display: grid; gap: 8px; }
+.drop-pass .input[hidden], .drop-pass[hidden] { display: none; }
+.drop-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.drop-inline { display: inline; padding: 0; border: 0; background: none; color: var(--ecto); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 </style>
 
 </head>
@@ -1990,6 +2059,7 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
       </div>
     <button id="createBtn" class="btn btn-primary btn-xl" type="button">Start a private chat</button>
     <button id="openJoinBtn" class="btn btn-glass btn-xl" type="button">Join with a code</button>
+    <button id="dropBtn" class="drop-cta" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Leave a one-time note</span></button>
     <p class="dock-foot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Encrypted. No account. Nothing stored.</p>
     <nav class="home-links" aria-label="About Ghost Chat"><a href="guide.html">How it works</a><a href="security.html">Security</a><a href="legal.html">Privacy &amp; terms</a></nav>
   </section>
@@ -2047,6 +2117,105 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
       </button>
     </section>
 
+  </div>
+</main>
+
+<!-- ───────────── One-time note: write ───────────── -->
+<main id="dropScreen" class="screen" aria-labelledby="dropTitle">
+  <div class="join-wrap">
+    <header class="join-top">
+      <button id="dropBack" class="icon-btn" type="button" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="brand brand-sm"><svg class="brand-glyph" viewBox="0 0 40 48" aria-hidden="true"><path fill-rule="evenodd" d="M20 0C9 0 0 9 0 20v28l6.7-5 6.6 5 6.7-5 6.7 5 6.6-5 6.7 5V20C40 9 31 0 20 0Zm-7 16a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm14 0a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>Ghost Chat</div>
+      <a class="icon-btn" href="security.html" aria-label="Who can read what, and what Ghost Chat can't protect"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></a>
+    </header>
+    <section id="dropCompose" class="join-main">
+      <h1 id="dropTitle" class="join-title">Leave a one-time note</h1>
+      <p class="join-sub">For someone who isn't online right now. They can open it once, then it's gone.</p>
+      <form id="dropForm" class="drop-form" autocomplete="off" novalidate>
+        <label class="sr" for="dropText">Your note</label>
+        <textarea id="dropText" class="input drop-text" rows="6" spellcheck="false" placeholder="Write something only they should read"></textarea>
+        <div class="drop-row">
+          <button id="dropAttach" class="paste-btn" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.3 3.3 0 0 1 4.7 4.7L10.2 18.7a1.7 1.7 0 0 1-2.4-2.4L15.5 8.6"/></svg>Attach a file</button>
+          <input id="dropFile" type="file" hidden>
+          <span id="dropFileInfo" class="help drop-file-line" aria-live="polite"></span>
+          <span id="dropCount" class="help drop-count" aria-live="off"></span>
+        </div>
+        <div class="drop-ttl">
+          <span id="dropTtlLabel" class="join-me-h">If nobody opens it, delete it after</span>
+          <div id="dropTtl" class="seg drop-seg" role="radiogroup" aria-labelledby="dropTtlLabel"></div>
+        </div>
+        <div class="drop-pass">
+          <label class="toggle"><input id="dropPassOn" type="checkbox" aria-controls="dropPass"><span class="toggle-ui" aria-hidden="true"></span><span>Also require a passphrase <em>Then the link alone isn't enough. Share the passphrase a different way, for example by voice.</em></span></label>
+          <input id="dropPass" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Passphrase, at least 4 characters" aria-label="Passphrase" hidden>
+        </div>
+        <p id="dropErr" class="drop-err" role="alert" hidden></p>
+        <button id="dropCreate" class="btn btn-primary btn-xl" type="submit">Create link</button>
+        <p class="drop-note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Sealed in your browser before it's sent. The server holds only scrambled bytes until the note is opened or expires; the key exists only in the link.</p>
+      </form>
+    </section>
+    <section id="dropDone" class="join-main" hidden>
+      <h1 class="join-title">Your note is ready</h1>
+      <p class="join-sub">Send this link over a channel you trust. Whoever opens it first can read it, and then it's gone.</p>
+      <div class="drop-link-box"><code id="dropLink" class="drop-url"></code></div>
+      <div class="drop-actions">
+        <button id="dropCopy" class="btn btn-primary" type="button">Copy link</button>
+        <button id="dropQrBtn" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="dropQr">Show QR</button>
+        <button id="dropDelete" class="btn btn-ghost btn-danger-ghost" type="button">Delete it now</button>
+      </div>
+      <div id="dropQr" class="drop-qr" hidden></div>
+      <p id="dropPassNote" class="drop-note" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>It also needs the passphrase. Send that separately; five wrong tries destroy the note.</p>
+      <p id="dropExpiry" class="help"></p>
+      <div class="drop-status-row">
+        <button id="dropStatusBtn" class="btn btn-ghost btn-sm" type="button">Was it opened?</button>
+        <span id="dropStatus" class="help" aria-live="polite"></span>
+      </div>
+      <p class="drop-note">To check later, or from another device, keep a <button id="dropCheckCopy" class="drop-inline" type="button">check link</button> for yourself. It shows whether the note was opened and can delete it, but can't open it.</p>
+      <p class="drop-note">This link is shown only now. When you leave this screen it's gone from here too, so copy it first.</p>
+      <button id="dropAnother" class="btn btn-glass" type="button">Write another note</button>
+    </section>
+  </div>
+</main>
+
+<!-- ───────────── One-time note: open ───────────── -->
+<main id="dropOpen" class="screen" aria-labelledby="dropOpenTitle">
+  <div class="join-wrap">
+    <header class="join-top">
+      <button id="dropOpenBack" class="icon-btn" type="button" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="brand brand-sm"><svg class="brand-glyph" viewBox="0 0 40 48" aria-hidden="true"><path fill-rule="evenodd" d="M20 0C9 0 0 9 0 20v28l6.7-5 6.6 5 6.7-5 6.7 5 6.6-5 6.7 5V20C40 9 31 0 20 0Zm-7 16a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm14 0a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>Ghost Chat</div>
+      <a class="icon-btn" href="security.html" aria-label="Who can read what, and what Ghost Chat can't protect"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></a>
+    </header>
+    <section id="dropKnock" class="join-main">
+      <div class="join-key" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></div>
+      <h1 id="dropOpenTitle" class="join-title">Someone left you a note</h1>
+      <p class="join-sub">It can be opened once. Opening it deletes it from the server, so read it somewhere private.</p>
+      <form id="dropOpenForm" class="drop-form" autocomplete="off" novalidate>
+        <div id="dropOpenPassRow" class="drop-pass" hidden>
+          <label for="dropOpenPass" class="join-me-h">The sender set a passphrase</label>
+          <input id="dropOpenPass" class="input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Passphrase">
+        </div>
+        <p id="dropOpenErr" class="drop-err" role="alert" hidden></p>
+        <button id="dropReveal" class="btn btn-primary btn-xl" type="submit">Open the note</button>
+      </form>
+    </section>
+    <section id="dropCheck" class="join-main" hidden>
+      <h1 id="dropCheckTitle" class="join-title" tabindex="-1">Your note</h1>
+      <p class="join-sub">This is your check link for a note you left. It can't open the note.</p>
+      <p id="dropCheckState" class="drop-err" aria-live="polite"></p>
+      <div class="drop-actions">
+        <button id="dropCheckAgain" class="btn btn-ghost" type="button">Check again</button>
+        <button id="dropCheckDelete" class="btn btn-ghost btn-danger-ghost" type="button">Delete it now</button>
+      </div>
+    </section>
+    <section id="dropShown" class="join-main" hidden>
+      <h1 id="dropShownTitle" class="join-title" tabindex="-1">The note</h1>
+      <p class="join-sub">It's been deleted from the server. It stays on this screen until you leave it or close the tab.</p>
+      <div id="dropBody" class="drop-body"></div>
+      <div id="dropFileCard" class="drop-file" hidden></div>
+      <div class="drop-actions">
+        <button id="dropCopyText" class="btn btn-ghost" type="button">Copy text</button>
+        <button id="dropForget" class="btn btn-primary" type="button">Done, clear it</button>
+      </div>
+    </section>
   </div>
 </main>
 
@@ -2201,7 +2370,7 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
       <input id="fileInput" type="file" multiple hidden>
       <div class="composer-field">
         <textarea id="input" rows="1" maxlength="8000" placeholder="Message" aria-label="Message"></textarea>
-        <button id="timerBtn" class="timer-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="timerMenu" aria-label="Disappearing messages: off" title="Disappearing messages">
+        <button id="timerBtn" class="timer-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="timerMenu" aria-label="Disappearing messages: off" title="Disappearing messages">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg><span id="timerBadge" class="timer-badge" hidden></span>
         </button>
       </div>
@@ -2209,7 +2378,7 @@ html #chat .verify-chip:not(.is-verified) svg path:last-child { display: none; }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
       </button>
     </div>
-    <div id="timerMenu" class="timer-menu" role="menu" aria-label="Disappearing messages, for everyone" hidden><p class="tm-h">Disappear after reading, for everyone</p></div>
+    <div id="timerMenu" class="timer-menu" role="dialog" aria-label="Disappearing messages, for everyone" hidden><p class="tm-h" aria-hidden="true">Disappear after reading, for everyone</p></div>
     <div class="composer-hint"><span class="enc-for"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="encFor">End-to-end encrypted</span></span><span class="kb-hint"><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span></div>
   </footer>
 
@@ -3203,14 +3372,16 @@ return {  QrCodeDataType, encode, renderANSI, renderSVG, renderUnicode, renderUn
 __mods.config = (() => {
 // Deployment configuration.
 //
-// SIGNALING: the PeerJS server that introduces the two browsers. It sees peer
-// IDs, IP addresses and connection timing — never room secrets, keys or content
-// (see SECURITY.md). Self-host one with `npx peerjs --port 9000` and point this
-// at it; remember to update connect-src in index.html's Content-Security-Policy.
+// SIGNALING: the introduction server the two browsers meet on before connecting
+// directly. It sees peer IDs, IP addresses and connection timing — never room secrets,
+// keys or content (see SECURITY.md). It runs in the same free Cloudflare Worker as the
+// relay below (relay/signal.js, a PeerJS-compatible server), so no third party is
+// involved. Its origin (https://… for the ID request, wss://… for the socket) must be in
+// connect-src in index.html's Content-Security-Policy and in _headers.
 const SIGNALING = {
-  host: '0.peerjs.com',
+  host: 'ghostchat-relay.mrsaini281-678.workers.dev',
   port: 443,
-  path: '/',
+  path: '/s/',
   secure: true,
   key: 'peerjs',
 };
@@ -3235,13 +3406,17 @@ const RELAY_URL = 'wss://ghostchat-relay.mrsaini281-678.workers.dev';
 // if the direct attempt fails, or in "Hide my IP" mode, where the relay is what hides it).
 const RELAY_AFTER_MS = 2500;
 
+// DROP_URL: where one-time notes wait to be opened (relay/drop.js, in the same Worker). It
+// holds only sealed bytes; the key is in the link. null hides the feature.
+const DROP_URL = 'https://ghostchat-relay.mrsaini281-678.workers.dev';
+
 // PUBLIC_RELAY: also use the free, shared Open Relay TURN servers (metered.ca) as a WebRTC
 // fallback. Off by default: RELAY_URL above already covers networks that block direct
 // connections, and every TURN server you add is another company that sees users' IP
 // addresses and traffic timing. If you turn it on, list Open Relay (Metered) in legal.html.
 const PUBLIC_RELAY = false;
 
-// ICE_SERVERS: `null` uses Cloudflare + Google STUN. Or list your own, e.g.
+// ICE_SERVERS: `null` uses Cloudflare STUN. Or list your own, e.g.
 // [{ urls: 'stun:stun.example.org:3478' },
 //  { urls: 'turns:turn.example.org:443?transport=tcp', username: 'u', credential: 'p' }]
 const ICE_SERVERS = null;
@@ -3258,7 +3433,7 @@ const LIMITS = {
   deadAfterMs: 25_000,           // no frames for this long → link considered dead
 };
 
-return { SIGNALING, TURN_ENDPOINT, RELAY_URL, RELAY_AFTER_MS, PUBLIC_RELAY, ICE_SERVERS, LIMITS };
+return { SIGNALING, TURN_ENDPOINT, RELAY_URL, RELAY_AFTER_MS, DROP_URL, PUBLIC_RELAY, ICE_SERVERS, LIMITS };
 })();
 __mods.protocol = (() => {
 // Ghost Chat wire protocol v3 — pure crypto, no DOM, no network.
@@ -4016,7 +4191,6 @@ const { ICE_SERVERS, TURN_ENDPOINT, PUBLIC_RELAY } = __mods.config;
 
 const DEFAULT_STUN = [
   { urls: 'stun:stun.cloudflare.com:3478' },
-  { urls: 'stun:stun.l.google.com:19302' },
 ];
 
 const OPEN_RELAY_HOST = 'staticauth.openrelay.metered.ca';
@@ -5734,6 +5908,205 @@ const wait = (ms) => new Promise((r) => setTimeout(r, reducedMotion() ? 0 : ms))
 
 return { reducedMotion, scramble, scrambleOverlay, loopScramble, cycleText, followEyes, EtherLine, renderQR, flash, wait };
 })();
+__mods.drop = (() => {
+// One-time notes ("drops"): leave a message, and optionally a file, for someone who isn't
+// online right now. It can be opened once, then it's gone.
+//
+// The link carries a random 256-bit key after the '#', which browsers never send to any
+// server. Everything else is derived from it with HKDF-SHA-256:
+//   id     — 128 bits, the name the note is stored under (the server can't reverse it)
+//   key    — AES-256-GCM key for the contents
+//   delete — a token that lets the sender (or anyone with the link) delete it unread; the
+//            server only stores its SHA-256
+// The server (relay/drop.js) holds only the sealed bytes, padded to a fixed size step, until
+// someone opens it or it expires. Opening it deletes it in the same step.
+//
+// Optional passphrase ("#drop-p-…" links): the contents key and an "auth" token come from
+// HKDF over the link key and PBKDF2-SHA-256(passphrase, 600,000 rounds). The server stores
+// only SHA-256(auth) and hands the sealed bytes out only to someone presenting auth, so a
+// stolen link alone opens nothing, a wrong guess doesn't destroy the note, and guesses can
+// only be made online: the fifth wrong one destroys it.
+// Pure functions plus fetch; no DOM (unit-tested in tests/drop.test.mjs).
+const { DROP_URL } = __mods.config;
+
+const te = new TextEncoder(), td = new TextDecoder();
+const SALT = te.encode('ghostchat/drop/v1');
+const DROP_MAX_TEXT = 8000;
+const DROP_MAX_FILE = 2 * 1024 * 1024 - 16 * 1024;   // with the text, fits the 2 MB step
+const DROP_TTLS = [[3600, '1 hour'], [86400, '1 day'], [259200, '3 days']];
+// Sealed sizes are rounded up to one of these, so the server learns only a rough size.
+const BUCKETS = [1024, 4096, 16384, 65536, 262144, 1048576, 2097152];
+const LINK_RE = /^#drop-(p-)?([A-Za-z0-9_-]{43})$/;
+const PASS_ROUNDS = 600_000;
+const PASS_MIN = 4;
+
+const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');
+const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function unb64u(s) {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+class DropError extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
+
+const hkdfBase = (ikm) => crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits', 'deriveKey']);
+const hkdfBits = async (base, info, n) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: SALT, info: te.encode(info) }, base, n));
+const hkdfKey = (base, info) => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: SALT, info: te.encode(info) }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+
+/**
+ * id, AES key and delete token, all from the link's key. With a passphrase, the AES key also
+ * depends on it, and `auth` is the token the server checks before handing the note out.
+ */
+async function deriveDrop(K, pass = null) {
+  if (!(K instanceof Uint8Array) || K.length !== 32) throw new DropError('bad-key');
+  const base = await hkdfBase(K);
+  const id = hex(await hkdfBits(base, 'id', 128));
+  const del = await hkdfBits(base, 'delete', 256);
+  if (pass == null) return { id, del, key: await hkdfKey(base, 'key'), auth: null };
+  const pw = await crypto.subtle.importKey('raw', te.encode(String(pass).normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+  const pk = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('ghostchat/drop/v1/pass:' + id), iterations: PASS_ROUNDS }, pw, 256));
+  const both = new Uint8Array(64); both.set(K); both.set(pk, 32);
+  const pbase = await hkdfBase(both);
+  return { id, del, key: await hkdfKey(pbase, 'key+pass'), auth: await hkdfBits(pbase, 'auth', 256) };
+}
+const delHash = async (del) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', del)));
+
+/** Plaintext layout: u32 header length | header JSON | file bytes | zero padding to a size step. */
+function pack({ text = '', file = null }) {
+  if (typeof text !== 'string' || text.length > DROP_MAX_TEXT) throw new DropError('too-long');
+  if (file && file.bytes.length > DROP_MAX_FILE) throw new DropError('too-big');
+  if (!text.trim() && !file) throw new DropError('empty');
+  const header = te.encode(JSON.stringify({ v: 1, t: text, ...(file ? { f: { n: String(file.name).slice(0, 255), s: file.bytes.length } } : {}) }));
+  const used = 4 + header.length + (file ? file.bytes.length : 0);
+  const total = BUCKETS.find((b) => b >= used + 28) - 28;   // + IV and GCM tag = the bucket
+  const out = new Uint8Array(total);
+  new DataView(out.buffer).setUint32(0, header.length);
+  out.set(header, 4);
+  if (file) out.set(file.bytes, 4 + header.length);
+  return out;
+}
+function unpack(pt) {
+  if (pt.length < 4) throw new DropError('damaged');
+  const hl = new DataView(pt.buffer, pt.byteOffset, pt.byteLength).getUint32(0);
+  if (hl > pt.length - 4 || hl > 64 * 1024) throw new DropError('damaged');
+  let h; try { h = JSON.parse(td.decode(pt.subarray(4, 4 + hl))); } catch { throw new DropError('damaged'); }
+  if (!h || h.v !== 1 || typeof h.t !== 'string') throw new DropError('damaged');
+  let file = null;
+  if (h.f) {
+    const s = h.f.s;
+    if (!Number.isSafeInteger(s) || s < 0 || s > DROP_MAX_FILE || 4 + hl + s > pt.length || typeof h.f.n !== 'string') throw new DropError('damaged');
+    file = { name: h.f.n, bytes: pt.slice(4 + hl, 4 + hl + s) };
+  }
+  return { text: h.t.slice(0, DROP_MAX_TEXT), file };
+}
+
+const aad = (id) => te.encode('ghostchat/drop/v1:' + id);
+async function seal(d, packed) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(d.id) }, d.key, packed));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return out;
+}
+async function unseal(d, sealed) {
+  if (sealed.length < 28) throw new DropError('damaged');
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData: aad(d.id) }, d.key, sealed.subarray(12)));
+  } catch { throw new DropError('damaged'); }
+}
+
+const linkFor = (base, K, needsPass = false) => base.split('#')[0] + '#drop-' + (needsPass ? 'p-' : '') + b64u(K);
+/** A "#drop-…" fragment: { K, needsPass }, or null. */
+function parseDropLink(hash) {
+  const m = LINK_RE.exec(hash || '');
+  if (!m) return null;
+  try { const K = unb64u(m[2]); return K.length === 32 ? { K, needsPass: !!m[1] } : null; } catch { return null; }
+}
+/**
+ * The sender's own "check link": the note's name and delete token, so they can later see
+ * whether it was opened, or delete it, from any device. It can't open the note.
+ */
+const checkLinkFor = (base, id, del) => {
+  const b = new Uint8Array(48); b.set(id.match(/../g).map((x) => parseInt(x, 16))); b.set(del, 16);
+  return base.split('#')[0] + '#drop-s-' + b64u(b);
+};
+function parseCheckLink(hash) {
+  const m = /^#drop-s-([A-Za-z0-9_-]{64})$/.exec(hash || '');
+  if (!m) return null;
+  try { const b = unb64u(m[1]); return b.length === 48 ? { id: hex(b.subarray(0, 16)), del: b.slice(16) } : null; } catch { return null; }
+}
+/** The key from a "#drop-…" fragment, or null. */
+const keyFromHash = (hash) => parseDropLink(hash)?.K || null;
+
+const NET = { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' };
+async function call(path, init, server = DROP_URL) {
+  if (!server) throw new DropError('unavailable');
+  let r;
+  try { r = await fetch(server + path, { ...NET, ...init, signal: AbortSignal.timeout(30_000) }); }
+  catch { throw new DropError('network'); }
+  return r;
+}
+
+/** Seals and uploads a note. Returns the link (the key lives only in it) and how to delete it. */
+async function createDrop({ text, file, ttl, base, pass = null }, server = DROP_URL) {
+  if (!DROP_TTLS.some(([t]) => t === ttl)) throw new DropError('bad-ttl');
+  if (pass != null && String(pass).normalize('NFKC').length < PASS_MIN) throw new DropError('short-pass');
+  const K = crypto.getRandomValues(new Uint8Array(32));
+  const d = await deriveDrop(K, pass);
+  const body = await seal(d, pack({ text, file }));
+  const auth = d.auth ? `&auth=${await delHash(d.auth)}` : '';
+  const r = await call(`/d/${d.id}?ttl=${ttl}&del=${await delHash(d.del)}${auth}`, { method: 'POST', body }, server);
+  if (r.status === 429) throw new DropError('busy');
+  if (r.status === 413) throw new DropError('too-big');
+  if (r.status !== 201) throw new DropError('server');
+  return { link: linkFor(base, K, pass != null), id: d.id, del: d.del, expiresAt: Date.now() + ttl * 1000, size: body.length, needsPass: pass != null };
+}
+
+/**
+ * Fetches and opens a note; the server deletes it as it hands it over. A note with a
+ * passphrase needs `pass`; a wrong one throws 'wrong-pass' (err.left = guesses left).
+ */
+async function takeDrop(K, server = DROP_URL, pass = null) {
+  const d = await deriveDrop(K, pass);
+  const r = await call(`/d/${d.id}/take`, { method: 'POST', ...(d.auth ? { body: hex(d.auth) } : {}) }, server);
+  // 'opened': someone already opened it (if that wasn't you, someone else had the link);
+  // 'deleted': the sender deleted it; 'locked': too many wrong passphrases destroyed it;
+  // 'gone': expired, or never existed.
+  if (r.status === 404) { const why = (await r.text().catch(() => '')).trim(); throw new DropError(['opened', 'deleted', 'locked'].includes(why) ? why : 'gone'); }
+  if (r.status === 403) {
+    const m = /^wrong:(\d+)$/.exec((await r.text().catch(() => '')).trim());
+    const e = new DropError('wrong-pass'); e.left = m ? Number(m[1]) : 0; throw e;
+  }
+  if (r.status === 409) throw new DropError('network');            // another open was in progress: try again
+  if (r.status !== 200) throw new DropError('server');
+  return unpack(await unseal(d, new Uint8Array(await r.arrayBuffer())));
+}
+
+/**
+ * What became of a note you left (needs its delete token):
+ * { state: 'waiting' | 'opened' | 'deleted' | 'locked' | 'gone', at?: ms }.
+ */
+async function dropStatus(id, del, server = DROP_URL) {
+  const r = await call(`/d/${id}/status`, { method: 'POST', body: hex(del) }, server);
+  if (r.status === 404) return { state: 'gone' };
+  if (r.status === 403) throw new DropError('forbidden');
+  if (r.status !== 200) throw new DropError('server');
+  const [state, at] = (await r.text()).trim().split(':');
+  if (!['waiting', 'opened', 'deleted', 'locked'].includes(state)) throw new DropError('server');
+  return at ? { state, at: Number(at) } : { state };
+}
+
+/** Deletes a note unread. True if it was still there. */
+async function deleteDrop(id, del, server = DROP_URL) {
+  const r = await call(`/d/${id}/delete`, { method: 'POST', body: hex(del) }, server);
+  if (r.status === 204) return true;
+  if (r.status === 404) return false;
+  if (r.status === 403) throw new DropError('forbidden');
+  throw new DropError('server');
+}
+
+return { DROP_MAX_TEXT, DROP_MAX_FILE, DROP_TTLS, PASS_ROUNDS, PASS_MIN, DropError, deriveDrop, delHash, pack, unpack, seal, unseal, linkFor, parseDropLink, checkLinkFor, parseCheckLink, keyFromHash, createDrop, takeDrop, dropStatus, deleteDrop };
+})();
 __mods.ui_sanitize = (() => {
 // Input hygiene for everything the other person sends that reaches the screen or the disk.
 // Pure functions, no DOM: unit-tested in tests/connectivity.test.mjs.
@@ -5838,7 +6211,11 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 
 const fmtSize = (b) => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
 const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const fmtSecs = (s) => s >= 3600 ? Math.round(s / 3600) + ' h' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s';
+/** Exact duration: "90" → "1 min 30 s", "5400" → "1 h 30 min" (at most two parts). */
+const fmtSecs = (s) => {
+  const parts = [[Math.floor(s / 3600), 'h'], [Math.floor(s % 3600 / 60), 'min'], [s % 60, 's']].filter(([n]) => n > 0);
+  return parts.length ? parts.slice(0, 2).map(([n, u]) => n + ' ' + u).join(' ') : '0 s';
+};
 const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's'; };
 
 let toastTimer;
@@ -5893,6 +6270,52 @@ function initDialog() {
 }
 
 return { $, h, fmtSize, fmtTime, fmtSecs, fmtLeft, toast, copy, confirmDialog, closeDialog, dialogOpen, initDialog };
+})();
+__mods.ui_links = (() => {
+// Links in text from someone else: drawn as text nodes and anchors (never parsed as HTML),
+// http(s) only, and never opened on a single click without showing where they really go.
+const { h, confirmDialog } = __mods.ui_dom;
+const { parseLink } = __mods.ui_sanitize;
+
+// Linkify http(s) URLs as text nodes + anchors — no HTML parsing.
+function fillText(el, text) {
+  const re = /\bhttps?:\/\/[^\s<>"']+/gi;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    let url = m[0].replace(/[).,;:!?]+$/, '');
+    if (m.index > last) el.append(text.slice(last, m.index));
+    const u = parseLink(url);
+    if (u) {
+      const a = h('a', null, url); a.href = u.href; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
+      a.addEventListener('click', (e) => { e.preventDefault(); openLink(u); });
+      // Middle-click and dragging out would open it without the check: route them through it too.
+      a.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); openLink(u); } });
+      a.draggable = false; a.addEventListener('dragstart', (e) => e.preventDefault());
+      el.append(a);
+    } else el.append(url);
+    last = m.index + url.length;
+    re.lastIndex = last;
+  }
+  if (last < text.length) el.append(text.slice(last));
+}
+/**
+ * Links never open on a single click: the dialog shows where it really goes (the hostname in
+ * ASCII, so look-alike Unicode domains show as xn--…) and that leaving reveals your IP.
+ */
+async function openLink(u) {
+  const host = u.hostname;
+  const lookalike = host.split('.').some((p) => p.startsWith('xn--'));
+  // "https://bank.example@evil.example/" goes to evil.example: the part before @ is a disguise.
+  const disguised = !!(u.username || u.password);
+  const ok = await confirmDialog('Open this link?',
+    `It goes to ${host}. ` +
+    (disguised ? 'Careful: the address puts other text before an @ sign to look like a different site; it really goes to ' + host + '. ' : '') +
+    (lookalike ? 'Careful: this address uses look-alike characters and may imitate another site. ' : '') +
+    'It opens in a new tab outside Ghost Chat, and that site will see your IP address.', 'Open link', { danger: lookalike || disguised, detail: u.href });
+  if (ok) window.open(u.href, '_blank', 'noopener,noreferrer');
+}
+
+return { fillText, openLink };
 })();
 __mods.ui_handshake = (() => {
 // The handshake stage on the connecting screen: two ghosts, the packets between them and the
@@ -6054,6 +6477,473 @@ async function presentReceived(r, f, ctx) {
 
 return { presentReceived };
 })();
+__mods.ui_drop_ui = (() => {
+// One-time notes: the "Leave a one-time note" screen and the screen that opens one.
+// The crypto and the network calls are in ../drop.js; this is only the interface.
+//
+// The link's key never touches the DOM until the sender's link is shown, and is dropped from
+// memory (and the screen) as soon as they leave that screen. A received link's key is taken
+// out of the address bar at once and kept only until the note is opened or the person leaves.
+const { $, h, fmtSize, fmtTime, toast, copy, confirmDialog } = __mods.ui_dom;
+const { fileRisk, safeFilename, cleanText } = __mods.ui_sanitize;
+const { fillText } = __mods.ui_links;
+const { renderQR } = __mods.fx;
+const { DROP_URL } = __mods.config;
+const { DROP_MAX_TEXT, DROP_MAX_FILE, DROP_TTLS, PASS_MIN, createDrop, takeDrop, deleteDrop, dropStatus, parseDropLink, checkLinkFor, parseCheckLink, DropError } = __mods.drop;
+
+const SEND_ERR = {
+  empty: 'Write something or attach a file first.',
+  'too-long': `Notes can be up to ${DROP_MAX_TEXT.toLocaleString()} characters.`,
+  'too-big': `Files can be up to ${fmtSize(DROP_MAX_FILE)}.`,
+  busy: 'Too many notes from your network just now. Wait a minute and try again.',
+  network: 'Couldn\'t reach the server. Check your connection and try again.',
+  unavailable: 'One-time notes aren\'t set up on this copy of Ghost Chat.',
+  'short-pass': `The passphrase needs at least ${PASS_MIN} characters.`,
+};
+const OPEN_ERR = {
+  opened: ['Already opened', 'This note has already been opened, so it\'s gone. If that wasn\'t you, someone else had the link: tell the sender.', true],
+  deleted: ['Deleted', 'The sender deleted this note before it was opened.', false],
+  gone: ['Not here', 'This note isn\'t on the server. It may have expired, or the link is incomplete.', false],
+  damaged: ['Can\'t be read', 'The note couldn\'t be decrypted. The link may be incomplete or altered.', true],
+  network: ['Couldn\'t connect', 'Couldn\'t reach the server. Nothing was opened, so you can try again.', false],
+  unavailable: ['Not available', 'One-time notes aren\'t set up on this copy of Ghost Chat.', false],
+  locked: ['Destroyed', 'Too many wrong passphrases were tried, so the note was destroyed. Ask the sender to write a new one.', true],
+};
+const STATUS = {
+  waiting: () => 'Not opened yet.',
+  opened: (at) => `Opened at ${fmtTime(at)}.`,
+  deleted: () => 'You deleted it.',
+  locked: (at) => `Destroyed at ${fmtTime(at)} after five wrong passphrases.`,
+  gone: () => 'It expired without being opened, or the record is gone.',
+};
+
+let ctx = null;            // { show, home } from app.js
+let sent = null;           // the sender's last note: { link, id, del, expiresAt }
+let pendingKey = null;     // a received link's { K, needsPass }, until the note is opened or the person leaves
+let attached = null;       // { name, bytes }
+let checking = null;       // a check link's { id, del }, while its screen is showing
+let ttl = 86400;
+let urls = [];
+
+const dropsEnabled = () => !!DROP_URL;
+
+function setErr(el, msg) { el.textContent = msg || ''; el.hidden = !msg; }
+function forgetSent() {
+  sent = null;
+  $('dropLink').textContent = ''; $('dropStatus').textContent = ''; $('dropQr').replaceChildren(); $('dropQr').hidden = true; $('dropQrBtn').setAttribute('aria-expanded', 'false');
+}
+function forgetReceived() {
+  pendingKey = null; checking = null;
+  $('dropOpenPass').value = '';
+  $('dropBody').replaceChildren(); $('dropFileCard').replaceChildren(); $('dropFileCard').hidden = true;
+  for (const u of urls) URL.revokeObjectURL(u);
+  urls = [];
+}
+function resetCompose() {
+  $('dropText').value = ''; attached = null; $('dropFile').value = '';
+  $('dropPassOn').checked = false; $('dropPass').value = ''; $('dropPass').hidden = true;
+  renderAttach(); renderCount(); setErr($('dropErr'), '');
+  $('dropCompose').hidden = false; $('dropDone').hidden = true;
+}
+
+// ── sender ──
+function renderCount() {
+  const n = $('dropText').value.length;
+  $('dropCount').textContent = `${n.toLocaleString()} / ${DROP_MAX_TEXT.toLocaleString()}`;
+}
+function renderAttach() {
+  const box = $('dropFileInfo');
+  box.replaceChildren();
+  $('dropAttach').hidden = !!attached;
+  if (!attached) return;
+  const rm = h('button', 'drop-unattach', 'Remove'); rm.type = 'button';
+  rm.onclick = () => { attached = null; $('dropFile').value = ''; renderAttach(); $('dropAttach').focus(); };
+  box.append(h('span', 'drop-fname', attached.name), h('span', null, ' · ' + fmtSize(attached.bytes.length) + ' · '), rm);
+}
+function renderTtl() {
+  for (const b of $('dropTtl').children) b.setAttribute('aria-checked', String(Number(b.dataset.ttl) === ttl));
+}
+
+async function onCreate(e) {
+  e.preventDefault();
+  const btn = $('dropCreate');
+  if (btn.disabled) return;
+  setErr($('dropErr'), '');
+  const text = cleanText($('dropText').value, DROP_MAX_TEXT);
+  if (!text.trim() && !attached) { setErr($('dropErr'), SEND_ERR.empty); $('dropText').focus(); return; }
+  const pass = $('dropPassOn').checked ? $('dropPass').value : null;
+  if (pass != null && pass.normalize('NFKC').length < PASS_MIN) { setErr($('dropErr'), SEND_ERR['short-pass']); $('dropPass').focus(); return; }
+  btn.disabled = true; btn.textContent = 'Sealing…';
+  try {
+    sent = await createDrop({ text, file: attached, ttl, base: location.href, pass });
+    $('dropPass').value = '';
+    $('dropPassNote').hidden = !sent.needsPass;
+    $('dropLink').textContent = sent.link;
+    const left = DROP_TTLS.find(([t]) => t === ttl)[1];
+    $('dropExpiry').textContent = `If nobody opens it, it deletes itself in ${left}.`;
+    $('dropCompose').hidden = true; $('dropDone').hidden = false;
+    $('dropText').value = ''; attached = null; $('dropFile').value = ''; renderAttach(); renderCount();
+    $('dropCopy').focus();
+  } catch (err) {
+    setErr($('dropErr'), SEND_ERR[err instanceof DropError ? err.code : ''] || 'Something went wrong. Try again.');
+  } finally { btn.disabled = false; btn.textContent = 'Create link'; }
+}
+
+async function onStatus() {
+  if (!sent) return;
+  const btn = $('dropStatusBtn'), out = $('dropStatus');
+  btn.disabled = true; out.textContent = 'Checking…';
+  try { const s = await dropStatus(sent.id, sent.del); out.textContent = STATUS[s.state](s.at); }
+  catch { out.textContent = 'Couldn\'t reach the server. Try again.'; }
+  finally { btn.disabled = false; }
+}
+
+async function onDelete() {
+  if (!sent) return;
+  const ok = await confirmDialog('Delete this note?', 'Nobody will be able to open it, including whoever you sent the link to.', 'Delete', { danger: true });
+  if (!ok || !sent) return;
+  try {
+    const was = await deleteDrop(sent.id, sent.del);
+    toast(was ? 'Deleted. The link no longer works.' : 'It was already opened, deleted or expired.');
+    forgetSent(); resetCompose(); $('dropText').focus();
+  } catch { toast('Couldn\'t reach the server. Try again.', true); }
+}
+
+// ── recipient ──
+function showOpenState(which) {
+  $('dropKnock').hidden = which !== 'knock';
+  $('dropShown').hidden = which !== 'shown';
+  $('dropCheck').hidden = which !== 'check';
+}
+async function runCheck() {
+  if (!checking) return;
+  const out = $('dropCheckState');
+  out.textContent = 'Checking…'; out.classList.remove('is-warn');
+  try {
+    const s = await dropStatus(checking.id, checking.del);
+    out.textContent = STATUS[s.state](s.at);
+    $('dropCheckDelete').hidden = s.state !== 'waiting';
+  } catch (err) {
+    out.textContent = err instanceof DropError && err.code === 'forbidden' ? 'This check link doesn\'t match a note.' : 'Couldn\'t reach the server. Try again.';
+  }
+}
+async function onCheckDelete() {
+  if (!checking) return;
+  const ok = await confirmDialog('Delete this note?', 'Nobody will be able to open it, including whoever you sent the link to.', 'Delete', { danger: true });
+  if (!ok || !checking) return;
+  try { await deleteDrop(checking.id, checking.del); } catch { toast('Couldn\'t reach the server. Try again.', true); return; }
+  runCheck();
+}
+async function onReveal(e) {
+  e?.preventDefault();
+  if (!pendingKey || $('dropReveal').disabled) return;
+  const btn = $('dropReveal');
+  let pass = null;
+  if (pendingKey.needsPass) {
+    pass = $('dropOpenPass').value;
+    if (!pass) { setErr($('dropOpenErr'), 'Type the passphrase the sender gave you.'); $('dropOpenPass').focus(); return; }
+  }
+  btn.disabled = true; btn.textContent = pass != null ? 'Checking…' : 'Opening…';
+  setErr($('dropOpenErr'), '');
+  try {
+    const note = await takeDrop(pendingKey.K, undefined, pass);
+    $('dropOpenPass').value = '';
+    pendingKey = null;                         // it's gone from the server; the key is useless now
+    renderNote(note);
+    showOpenState('shown');
+    $('dropShownTitle').focus();
+  } catch (err) {
+    const code = err instanceof DropError ? err.code : 'network';
+    if (code === 'wrong-pass') {
+      const p = $('dropOpenErr');
+      setErr(p, err.left > 0 ? `That passphrase isn't right. ${err.left === 1 ? 'One more wrong try destroys the note.' : `${err.left} tries left before the note is destroyed.`}` : 'That passphrase isn\'t right.');
+      p.classList.toggle('is-warn', err.left <= 2);
+      $('dropOpenPass').select(); $('dropOpenPass').focus();
+      return;
+    }
+    const [title, msg, warn] = OPEN_ERR[code] || OPEN_ERR.network;
+    if (code !== 'network') { pendingKey = null; $('dropOpenPassRow').hidden = true; $('dropOpenPass').value = ''; }
+    $('dropOpenTitle').textContent = title;
+    const p = $('dropOpenErr'); setErr(p, msg); p.classList.toggle('is-warn', !!warn);
+    btn.hidden = code !== 'network';
+  } finally { btn.disabled = false; btn.textContent = 'Open the note'; }
+}
+function renderNote({ text, file }) {
+  const body = $('dropBody');
+  body.replaceChildren();
+  const t = cleanText(text, DROP_MAX_TEXT);
+  body.hidden = !t.trim();
+  fillText(body, t);
+  $('dropCopyText').hidden = !t.trim();
+  const card = $('dropFileCard');
+  card.replaceChildren();
+  card.hidden = !file;
+  if (!file) return;
+  const name = safeFilename(file.name);
+  const risk = fileRisk(name, file.bytes.subarray(0, 64));
+  const url = URL.createObjectURL(new Blob([file.bytes], { type: 'application/octet-stream' }));
+  urls.push(url);
+  const info = h('div', 'drop-file-info');
+  info.append(h('b', null, name), h('span', null, fmtSize(file.bytes.length) + (risk.risky ? ' · can run code' : '')));
+  const save = h('a', 'btn btn-ghost btn-sm', 'Save');
+  save.download = name; save.rel = 'noopener';
+  if (!risk.risky) save.href = url;
+  else {
+    save.setAttribute('role', 'button'); save.tabIndex = 0;
+    save.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); save.click(); } });
+    save.addEventListener('click', async (e) => {
+      if (save.dataset.ok === '1') { delete save.dataset.ok; return; }
+      e.preventDefault();
+      const go = await confirmDialog('This file could harm your device', `${risk.reason} Only open it if you trust the sender and were expecting this exact file.`, 'Save anyway', { detail: name });
+      if (go) { save.href = url; save.dataset.ok = '1'; save.click(); save.removeAttribute('href'); }
+    });
+  }
+  card.classList.toggle('is-risky', risk.risky);
+  card.append(info, save);
+}
+const onDropScreen = () => $('dropScreen').classList.contains('is-on') || $('dropOpen').classList.contains('is-on');
+/** Back: through the browser's history when we put an entry there, so the phone's back button agrees. */
+function goBack() {
+  forgetSent(); forgetReceived(); resetCompose();
+  if (history.state?.gc === 'drop') history.back(); else ctx.home();
+}
+const leaveOpened = goBack;
+
+/** A "#drop-…" link: take the key out of the address bar and show the open screen. */
+function readDropLink(canShow) {
+  const link = parseDropLink(location.hash);
+  const check = !link && parseCheckLink(location.hash);
+  if (!link && !check) return false;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (!canShow) { toast('Note link received. Leave this session to open it.'); return true; }
+  if (check) {
+    forgetReceived();
+    checking = check;
+    showOpenState('check');
+    if (history.state?.gc !== 'drop') history.pushState({ gc: 'drop' }, '');
+    ctx.show('dropOpen');
+    setTimeout(() => $('dropCheckTitle').focus({ preventScroll: true }), 50);
+    runCheck();
+    return true;
+  }
+  forgetReceived();
+  pendingKey = link;
+  $('dropOpenTitle').textContent = 'Someone left you a note';
+  setErr($('dropOpenErr'), ''); $('dropReveal').hidden = false;
+  $('dropOpenPassRow').hidden = !link.needsPass;
+  showOpenState('knock');
+  if (history.state?.gc !== 'drop') history.pushState({ gc: 'drop' }, '');
+  ctx.show('dropOpen');
+  setTimeout(() => (link.needsPass ? $('dropOpenPass') : $('dropReveal')).focus({ preventScroll: true }), 50);
+  return true;
+}
+
+function openCompose() {
+  forgetSent(); resetCompose();
+  if (history.state?.gc !== 'drop') history.pushState({ gc: 'drop' }, '');
+  ctx.show('dropScreen');
+  setTimeout(() => $('dropText').focus({ preventScroll: true }), 50);
+}
+
+function initDrops({ show, home }) {
+  ctx = { show, home };
+  $('dropBtn').hidden = !dropsEnabled();
+  $('dropBtn').onclick = openCompose;
+  $('dropText').maxLength = DROP_MAX_TEXT;
+  $('dropText').addEventListener('input', renderCount);
+  $('dropAttach').onclick = () => $('dropFile').click();
+  $('dropFile').onchange = async () => {
+    const f = $('dropFile').files[0];
+    if (!f) return;
+    if (f.size > DROP_MAX_FILE) { setErr($('dropErr'), SEND_ERR['too-big']); $('dropFile').value = ''; return; }
+    setErr($('dropErr'), '');
+    attached = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
+    renderAttach();
+  };
+  for (const [secs, label] of DROP_TTLS) {
+    const b = h('button', null, label);
+    b.type = 'button'; b.dataset.ttl = secs; b.setAttribute('role', 'radio');
+    b.onclick = () => { ttl = secs; renderTtl(); };
+    $('dropTtl').append(b);
+  }
+  renderTtl(); renderCount();
+  $('dropForm').addEventListener('submit', onCreate);
+  $('dropBack').onclick = goBack;
+  addEventListener('popstate', () => { if (onDropScreen()) { forgetSent(); forgetReceived(); resetCompose(); home(); } });
+  $('dropCopy').onclick = () => sent && copy(sent.link, 'Link');
+  $('dropQrBtn').onclick = () => {
+    const box = $('dropQr'), open = box.hidden;
+    if (open && sent) { try { renderQR(box, sent.link); } catch { return toast('Couldn\'t draw the QR code', true); } } else box.replaceChildren();
+    box.hidden = !open; $('dropQrBtn').setAttribute('aria-expanded', String(open));
+  };
+  $('dropDelete').onclick = onDelete;
+  $('dropAnother').onclick = () => { forgetSent(); resetCompose(); $('dropText').focus(); };
+  $('dropOpenForm').addEventListener('submit', onReveal);
+  $('dropPassOn').onchange = () => { $('dropPass').hidden = !$('dropPassOn').checked; if ($('dropPassOn').checked) $('dropPass').focus(); else $('dropPass').value = ''; };
+  $('dropStatusBtn').onclick = onStatus;
+  $('dropCheckCopy').onclick = () => sent && copy(checkLinkFor(location.href, sent.id, sent.del), 'Check link');
+  $('dropCheckAgain').onclick = runCheck;
+  $('dropCheckDelete').onclick = onCheckDelete;
+  $('dropOpenBack').onclick = leaveOpened;
+  $('dropForget').onclick = leaveOpened;
+  $('dropCopyText').onclick = () => copy($('dropBody').textContent, 'Note');
+}
+
+return { dropsEnabled, readDropLink, openCompose, initDrops };
+})();
+__mods.ui_sheets = (() => {
+// Sheets: bottom sheets on phones, centred dialogs on larger screens. One open at a time;
+// focus moves in, stays inside while open, and returns to whatever opened it.
+const { $ } = __mods.ui_dom;
+
+let openSheetEl = null, sheetOpener = null;
+function openSheet(id, opener) {
+  const sh = $(id);
+  if (!sh || openSheetEl === sh) return;
+  if (openSheetEl) closeSheet(true);
+  openSheetEl = sh; sheetOpener = opener || document.activeElement;
+  $('sheetScrim').hidden = false; sh.hidden = false;
+  requestAnimationFrame(() => { $('sheetScrim').classList.add('is-on'); sh.classList.add('is-on'); });
+  setTimeout(() => (sh.querySelector('[aria-checked="true"], input:checked') || sh.querySelector('button, input'))?.focus({ preventScroll: true }), 60);
+}
+function closeSheet(instant) {
+  const sh = openSheetEl;
+  if (!sh) return;
+  openSheetEl = null;
+  sh.classList.remove('is-on'); $('sheetScrim').classList.remove('is-on');
+  sh.style.transform = '';
+  const done = () => { if (openSheetEl !== sh) sh.hidden = true; if (!openSheetEl) $('sheetScrim').hidden = true; };
+  if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 260);
+  sheetOpener?.focus?.({ preventScroll: true }); sheetOpener = null;
+}
+
+const sheetIsOpen = () => !!openSheetEl;
+
+/** Wires every [data-sheet] opener and [data-close-sheet] button, the scrim, drag-to-dismiss and the focus trap. */
+function initSheets() {
+  for (const b of document.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => openSheet(b.dataset.sheet, b));
+  for (const b of document.querySelectorAll('[data-close-sheet]')) b.addEventListener('click', () => closeSheet());
+  $('sheetScrim').addEventListener('click', () => closeSheet());
+  for (const sh of document.querySelectorAll('.sheet')) { // drag the grip down to dismiss (phones)
+    let y0 = null, dy = 0;
+    sh.addEventListener('touchstart', (e) => { if (e.target.closest('.sheet-grip, .sheet-title')) { y0 = e.touches[0].clientY; dy = 0; sh.style.transition = 'none'; } }, { passive: true });
+    sh.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = `translateY(${dy}px)`; }, { passive: true });
+    sh.addEventListener('touchend', () => { if (y0 === null) return; y0 = null; sh.style.transition = ''; if (dy > 90) closeSheet(); else sh.style.transform = ''; }, { passive: true });
+  }
+  // Keep keyboard focus inside an open sheet.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !openSheetEl) return;
+    const f = [...openSheetEl.querySelectorAll('button, input, summary, [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null && !x.disabled);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+}
+
+return { openSheet, closeSheet, sheetIsOpen, initSheets };
+})();
+__mods.ui_appearance = (() => {
+// Look: colour theme, text style, message layout and the ciphertext strip. Every choice
+// lasts for this tab only: nothing is written to storage.
+const { $, h } = __mods.ui_dom;
+
+// ── colour themes: one layout, several palettes. Auto follows the device's light/dark
+// setting. The choice lasts for this tab only: nothing is written to storage. ──
+const THEMES = [
+  ['auto', 'Auto', ['#F1F0EC', '#0A0B0C', '#62F2B4']],
+  ['signal', 'Signal', ['#F1F0EC', '#111214', '#FF3B1F']],
+  ['phosphor', 'Phosphor', ['#0A0B0C', '#62F2B4', '#E6ECE8']],
+  ['aurora', 'Aurora', ['#0B0820', '#6D4AFF', '#F472B6']],
+  ['daylight', 'Daylight', ['#F6F1EA', '#14151A', '#E8590C']],
+  ['graphite', 'Graphite', ['#0E1012', '#45D69A', '#E8EAED']],
+  ['ledger', 'Ledger', ['#13110F', '#8CC7B0', '#E0A458']],
+  ['vault', 'Vault', ['#0A0C10', '#7AA2FF', '#E6E9EF']],
+  ['apple', 'Apple', ['#FFFFFF', '#0A6CF0', '#E9E9EB']],
+  ['haven', 'Haven', ['#F3F3F0', '#0B6B6B', '#FFFFFF']],
+  ['telegram', 'Telegram', ['#CFE0B4', '#2479C9', '#E3FBD0']],
+];
+let theme = 'auto';
+let typeStyle;
+function applyTheme(t) {
+  theme = THEMES.some(([id]) => id === t) ? t : 'auto';
+  if (theme === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  const chrome = getComputedStyle(document.documentElement).getPropertyValue('--chrome').trim();
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = chrome;
+  for (const b of document.querySelectorAll('[data-theme-picker] button')) b.setAttribute('aria-checked', String(b.dataset.t === theme));
+  // Links to the info pages carry the theme in the fragment (never sent to a server).
+  for (const a of document.querySelectorAll('a[href]')) {
+    const m = /^(guide|security|legal)\.html(#theme=[a-z]+)?$/.exec(a.getAttribute('href'));
+    if (m) a.setAttribute('href', `${m[1]}.html${theme === 'auto' ? '' : '#theme=' + theme}`);
+  }
+  applyType(typeStyle);
+}
+// ── text style: separate from colour. Auto picks what suits the theme (dot-matrix for the
+// hacker palettes, clean type for the softer ones). Also lasts for this tab only. ──
+const TYPES = [['auto', 'Auto'], ['terminal', 'Terminal'], ['clean', 'Clean'], ['mono', 'Mono']];
+const THEME_TYPE = { signal: 'terminal', phosphor: 'terminal', graphite: 'terminal', vault: 'mono', aurora: 'clean', daylight: 'clean', ledger: 'clean', apple: 'clean', haven: 'clean', telegram: 'clean' };
+typeStyle = 'auto';
+function applyType(t) {
+  typeStyle = TYPES.some(([id]) => id === t) ? t : 'auto';
+  const eff = typeStyle === 'auto' ? THEME_TYPE[theme] || 'terminal' : typeStyle;
+  if (eff === 'terminal') delete document.documentElement.dataset.type; else document.documentElement.dataset.type = eff;
+  for (const b of document.querySelectorAll('[data-type-picker] button')) {
+    b.setAttribute('aria-checked', String(b.dataset.ty === typeStyle));
+    if (b.dataset.ty === 'auto') b.title = 'Matches the theme: ' + eff[0].toUpperCase() + eff.slice(1);
+  }
+}
+// ── message layout: bubbles, or lines (a left-aligned log). Lasts for this tab only. ──
+const LAYOUTS = [['bubbles', 'Bubbles'], ['lines', 'Lines']];
+let layout = 'bubbles';
+function applyLayout(l) {
+  layout = LAYOUTS.some(([id]) => id === l) ? l : 'bubbles';
+  if (layout === 'bubbles') delete document.documentElement.dataset.layout; else document.documentElement.dataset.layout = layout;
+  for (const b of document.querySelectorAll('[data-layout-picker] button')) b.setAttribute('aria-checked', String(b.dataset.ly === layout));
+}
+
+/** Builds the pickers, wires the strip toggle and applies the default look. */
+function initAppearance() {
+  for (const grid of document.querySelectorAll('[data-type-picker]')) {
+    for (const [id, label] of TYPES) {
+      const b = h('button', null, label);
+      b.type = 'button'; b.dataset.ty = id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === 'auto'));
+      b.onclick = () => applyType(id);
+      grid.append(b);
+    }
+  }
+  for (const grid of document.querySelectorAll('[data-theme-picker]')) {
+    for (const [id, label, [bg, a, b]] of THEMES) {
+      const btn = h('button', 'th');
+      btn.type = 'button'; btn.dataset.t = id; btn.setAttribute('role', 'radio'); btn.setAttribute('aria-checked', 'false');
+      const sw = h('span', 'th-sw');
+      sw.style.background = id === 'auto' ? `linear-gradient(135deg, ${bg} 50%, ${a} 50%)` : bg;
+      const dotA = h('i'); dotA.style.background = id === 'auto' ? b : a;
+      const dotB = h('b'); dotB.style.background = id === 'auto' ? '#111214' : b;
+      sw.append(dotA, dotB);
+      btn.append(sw, h('span', 'th-name', label));
+      btn.onclick = () => applyTheme(id);
+      grid.append(btn);
+    }
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (theme === 'auto') applyTheme('auto'); });
+  for (const grid of document.querySelectorAll('[data-layout-picker]')) {
+    for (const [id, label] of LAYOUTS) {
+      const b = h('button', null, label);
+      b.type = 'button'; b.dataset.ly = id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === layout));
+      b.onclick = () => applyLayout(id);
+      grid.append(b);
+    }
+  }
+  $('optWire').onchange = (e) => document.documentElement.classList.toggle('no-wire', !e.target.checked);
+  // On a phone the strip takes two lines from a small screen, so it starts hidden there (the
+  // toggle under Theme brings it back; like every look setting, it lasts for this tab only).
+  if (matchMedia('(max-width: 600px) and (pointer: coarse)').matches) { $('optWire').checked = false; document.documentElement.classList.add('no-wire'); }
+  applyTheme('auto');
+}
+
+return { applyTheme, applyType, applyLayout, initAppearance };
+})();
 __mods.app = (() => {
 // Ghost Chat — interface controller.
 // All peer-supplied strings reach the DOM through textContent / attribute
@@ -6068,6 +6958,10 @@ const { cleanLabel, cleanName, cleanText, isMid, sniffImage, parseLink } = __mod
 const { $, h, fmtSize, fmtTime, fmtSecs, fmtLeft, toast, copy, confirmDialog, closeDialog, dialogOpen, initDialog } = __mods.ui_dom;
 const { HandshakeStage } = __mods.ui_handshake;
 const { presentReceived } = __mods.ui_media;
+const { fillText } = __mods.ui_links;
+const { initDrops, readDropLink } = __mods.ui_drop_ui;
+const { openSheet, closeSheet, sheetIsOpen, initSheets } = __mods.ui_sheets;
+const { applyTheme, initAppearance } = __mods.ui_appearance;
 
 // Refuse to run inside a frame: prevents click-jacking of the panic/end/verify controls
 // and keeps a hostile embedding page from overlaying the UI.
@@ -6080,6 +6974,10 @@ if (window.top !== window.self) {
 const AVATARS = ['👻', '🦊', '🐺', '🦉', '🐙', '🦑', '🦈', '🐸', '🦎', '🐝', '🦋', '🐌', '🌚', '🌵', '🍄', '🪐', '🔮', '🗝️', '🕯️', '🧊', '⚡', '🌊', '🎭', '🤖', '👾', '🛸', '🦇', '🐈‍⬛', '🐉', '🦂', '🪼', '🌑'];
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 const TIMERS = [[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [3600, '1 h']];
+// A custom timer is any whole number of seconds in this range (the same cap a message's ttl has).
+const TIMER_MIN = 5, TIMER_MAX = 86400;
+const validTimer = (s) => s === 0 || (Number.isInteger(s) && s >= TIMER_MIN && s <= TIMER_MAX);
+const isPreset = (s) => TIMERS.some(([t]) => t === s);
 const GROUP_GAP_MS = 3 * 60_000;
 
 // ───────────────────────────── state ─────────────────────────────
@@ -6182,132 +7080,8 @@ function readName() {
   renderIdentity();
 }
 
-// ── sheets (bottom sheets on phones, centered dialogs on larger screens) ──
-let openSheetEl = null, sheetOpener = null;
-function openSheet(id, opener) {
-  const sh = $(id);
-  if (!sh || openSheetEl === sh) return;
-  if (openSheetEl) closeSheet(true);
-  openSheetEl = sh; sheetOpener = opener || document.activeElement;
-  $('sheetScrim').hidden = false; sh.hidden = false;
-  requestAnimationFrame(() => { $('sheetScrim').classList.add('is-on'); sh.classList.add('is-on'); });
-  setTimeout(() => (sh.querySelector('[aria-checked="true"], input:checked') || sh.querySelector('button, input'))?.focus({ preventScroll: true }), 60);
-}
-function closeSheet(instant) {
-  const sh = openSheetEl;
-  if (!sh) return;
-  openSheetEl = null;
-  sh.classList.remove('is-on'); $('sheetScrim').classList.remove('is-on');
-  sh.style.transform = '';
-  const done = () => { if (openSheetEl !== sh) sh.hidden = true; if (!openSheetEl) $('sheetScrim').hidden = true; };
-  if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 260);
-  sheetOpener?.focus?.({ preventScroll: true }); sheetOpener = null;
-}
-for (const b of document.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => openSheet(b.dataset.sheet, b));
-for (const b of document.querySelectorAll('[data-close-sheet]')) b.addEventListener('click', () => closeSheet());
-
-// ── colour themes: one layout, several palettes. Auto follows the device's light/dark
-// setting. The choice lasts for this tab only: nothing is written to storage. ──
-const THEMES = [
-  ['auto', 'Auto', ['#F1F0EC', '#0A0B0C', '#62F2B4']],
-  ['signal', 'Signal', ['#F1F0EC', '#111214', '#FF3B1F']],
-  ['phosphor', 'Phosphor', ['#0A0B0C', '#62F2B4', '#E6ECE8']],
-  ['aurora', 'Aurora', ['#0B0820', '#6D4AFF', '#F472B6']],
-  ['daylight', 'Daylight', ['#F6F1EA', '#14151A', '#E8590C']],
-  ['graphite', 'Graphite', ['#0E1012', '#45D69A', '#E8EAED']],
-  ['ledger', 'Ledger', ['#13110F', '#8CC7B0', '#E0A458']],
-  ['vault', 'Vault', ['#0A0C10', '#7AA2FF', '#E6E9EF']],
-  ['apple', 'Apple', ['#FFFFFF', '#0A6CF0', '#E9E9EB']],
-  ['haven', 'Haven', ['#F3F3F0', '#0B6B6B', '#FFFFFF']],
-  ['telegram', 'Telegram', ['#CFE0B4', '#2479C9', '#E3FBD0']],
-];
-let theme = 'auto';
-let typeStyle;
-function applyTheme(t) {
-  theme = THEMES.some(([id]) => id === t) ? t : 'auto';
-  if (theme === 'auto') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
-  const chrome = getComputedStyle(document.documentElement).getPropertyValue('--chrome').trim();
-  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = chrome;
-  for (const b of document.querySelectorAll('[data-theme-picker] button')) b.setAttribute('aria-checked', String(b.dataset.t === theme));
-  // Links to the info pages carry the theme in the fragment (never sent to a server).
-  for (const a of document.querySelectorAll('a[href]')) {
-    const m = /^(guide|security|legal)\.html(#theme=[a-z]+)?$/.exec(a.getAttribute('href'));
-    if (m) a.setAttribute('href', `${m[1]}.html${theme === 'auto' ? '' : '#theme=' + theme}`);
-  }
-  applyType(typeStyle);
-}
-// ── text style: separate from colour. Auto picks what suits the theme (dot-matrix for the
-// hacker palettes, clean type for the softer ones). Also lasts for this tab only. ──
-const TYPES = [['auto', 'Auto'], ['terminal', 'Terminal'], ['clean', 'Clean'], ['mono', 'Mono']];
-const THEME_TYPE = { signal: 'terminal', phosphor: 'terminal', graphite: 'terminal', vault: 'mono', aurora: 'clean', daylight: 'clean', ledger: 'clean', apple: 'clean', haven: 'clean', telegram: 'clean' };
-typeStyle = 'auto';
-function applyType(t) {
-  typeStyle = TYPES.some(([id]) => id === t) ? t : 'auto';
-  const eff = typeStyle === 'auto' ? THEME_TYPE[theme] || 'terminal' : typeStyle;
-  if (eff === 'terminal') delete document.documentElement.dataset.type; else document.documentElement.dataset.type = eff;
-  for (const b of document.querySelectorAll('[data-type-picker] button')) {
-    b.setAttribute('aria-checked', String(b.dataset.ty === typeStyle));
-    if (b.dataset.ty === 'auto') b.title = 'Matches the theme: ' + eff[0].toUpperCase() + eff.slice(1);
-  }
-}
-for (const grid of document.querySelectorAll('[data-type-picker]')) {
-  for (const [id, label] of TYPES) {
-    const b = h('button', null, label);
-    b.type = 'button'; b.dataset.ty = id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === 'auto'));
-    b.onclick = () => applyType(id);
-    grid.append(b);
-  }
-}
-for (const grid of document.querySelectorAll('[data-theme-picker]')) {
-  for (const [id, label, [bg, a, b]] of THEMES) {
-    const btn = h('button', 'th');
-    btn.type = 'button'; btn.dataset.t = id; btn.setAttribute('role', 'radio'); btn.setAttribute('aria-checked', 'false');
-    const sw = h('span', 'th-sw');
-    sw.style.background = id === 'auto' ? `linear-gradient(135deg, ${bg} 50%, ${a} 50%)` : bg;
-    const dotA = h('i'); dotA.style.background = id === 'auto' ? b : a;
-    const dotB = h('b'); dotB.style.background = id === 'auto' ? '#111214' : b;
-    sw.append(dotA, dotB);
-    btn.append(sw, h('span', 'th-name', label));
-    btn.onclick = () => applyTheme(id);
-    grid.append(btn);
-  }
-}
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (theme === 'auto') applyTheme('auto'); });
-// ── message layout: bubbles, or lines (a left-aligned log). Lasts for this tab only. ──
-const LAYOUTS = [['bubbles', 'Bubbles'], ['lines', 'Lines']];
-let layout = 'bubbles';
-function applyLayout(l) {
-  layout = LAYOUTS.some(([id]) => id === l) ? l : 'bubbles';
-  if (layout === 'bubbles') delete document.documentElement.dataset.layout; else document.documentElement.dataset.layout = layout;
-  for (const b of document.querySelectorAll('[data-layout-picker] button')) b.setAttribute('aria-checked', String(b.dataset.ly === layout));
-}
-for (const grid of document.querySelectorAll('[data-layout-picker]')) {
-  for (const [id, label] of LAYOUTS) {
-    const b = h('button', null, label);
-    b.type = 'button'; b.dataset.ly = id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === layout));
-    b.onclick = () => applyLayout(id);
-    grid.append(b);
-  }
-}
-$('optWire').onchange = (e) => document.documentElement.classList.toggle('no-wire', !e.target.checked);
-applyTheme('auto');
-$('sheetScrim').addEventListener('click', () => closeSheet());
-for (const sh of document.querySelectorAll('.sheet')) { // drag the grip down to dismiss (phones)
-  let y0 = null, dy = 0;
-  sh.addEventListener('touchstart', (e) => { if (e.target.closest('.sheet-grip, .sheet-title')) { y0 = e.touches[0].clientY; dy = 0; sh.style.transition = 'none'; } }, { passive: true });
-  sh.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = `translateY(${dy}px)`; }, { passive: true });
-  sh.addEventListener('touchend', () => { if (y0 === null) return; y0 = null; sh.style.transition = ''; if (dy > 90) closeSheet(); else sh.style.transform = ''; }, { passive: true });
-}
-// Keep keyboard focus inside an open sheet.
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Tab' || !openSheetEl) return;
-  const f = [...openSheetEl.querySelectorAll('button, input, summary, [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null && !x.disabled);
-  if (!f.length) return;
-  const first = f[0], last = f[f.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-});
+initSheets();
+initAppearance();
 
 // ── join screen: four code boxes ──
 const boxes = [1, 2, 3, 4].map((n) => $('code' + n));
@@ -6401,6 +7175,8 @@ $('joinForm').addEventListener('submit', (e) => {
   startSession('joiner', c);
 });
 
+initDrops({ show, home: () => { show('home'); $('dropBtn').focus({ preventScroll: true }); } });
+
 // Invite links carry the code in the fragment (never sent to any server). Read it, then erase it.
 function readInvite() {
   // Coming back from an info page: it passes the theme along (never a code).
@@ -6412,6 +7188,8 @@ function readInvite() {
     if ($('home').classList.contains('is-on') || $('joinScreen').classList.contains('is-on')) setTimeout(() => { readName(); startSession('host', generateCode()); }, 0);
     return;
   }
+  // A one-time note link ("#drop-…"): its key goes to the note screen, never the join form.
+  if (readDropLink($('home').classList.contains('is-on') || $('joinScreen').classList.contains('is-on') || $('dropScreen').classList.contains('is-on') || $('dropOpen').classList.contains('is-on'))) return;
   const c = normalizeCode(location.hash);
   if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
   if (!c) return;
@@ -6893,7 +7671,10 @@ function sysSafety(id) {
   const head = h('div', 'sn-card-head');
   const group = inGroup();
   head.append(h('strong', null, group ? `Safety number with ${nameOf(id)}` : 'Safety number'),
-    h('span', null, group ? `Only you and ${nameOf(id)} share this number. Compare it by voice; if it matches, nobody is in the middle.` : 'Read it to the other person by voice. If both screens match, nobody is in the middle.'));
+    h('span', 'sn-card-desc', group ? `Only you and ${nameOf(id)} share this number. Compare it by voice; if it matches, nobody is in the middle.` : 'Read it to the other person by voice. If both screens match, nobody is in the middle.'),
+    // On wide screens with the details panel open, the number is already there: the card
+    // shrinks to this line instead of showing the same 60 digits twice.
+    h('span', 'sn-card-where', 'Compare it under Details, on the right.'));
   const grid = h('div', 'sn-card-grid mono');
   for (const g of p.sn.split(' ')) grid.append(h('span', null, g));
   const btn = h('button', 'btn btn-ghost btn-sm sn-open', 'Compare and verify');
@@ -7096,43 +7877,6 @@ function syncHead() {
   $('chat').classList.toggle('panel-shown', panelShown);
 }
 
-// Linkify http(s) URLs as text nodes + anchors — no HTML parsing.
-function fillText(el, text) {
-  const re = /\bhttps?:\/\/[^\s<>"']+/gi;
-  let last = 0, m;
-  while ((m = re.exec(text))) {
-    let url = m[0].replace(/[).,;:!?]+$/, '');
-    if (m.index > last) el.append(text.slice(last, m.index));
-    const u = parseLink(url);
-    if (u) {
-      const a = h('a', null, url); a.href = u.href; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
-      a.addEventListener('click', (e) => { e.preventDefault(); openLink(u); });
-      // Middle-click and dragging out would open it without the check: route them through it too.
-      a.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); openLink(u); } });
-      a.draggable = false; a.addEventListener('dragstart', (e) => e.preventDefault());
-      el.append(a);
-    } else el.append(url);
-    last = m.index + url.length;
-    re.lastIndex = last;
-  }
-  if (last < text.length) el.append(text.slice(last));
-}
-/**
- * Links never open on a single click: the dialog shows where it really goes (the hostname in
- * ASCII, so look-alike Unicode domains show as xn--…) and that leaving reveals your IP.
- */
-async function openLink(u) {
-  const host = u.hostname;
-  const lookalike = host.split('.').some((p) => p.startsWith('xn--'));
-  // "https://bank.example@evil.example/" goes to evil.example: the part before @ is a disguise.
-  const disguised = !!(u.username || u.password);
-  const ok = await confirmDialog('Open this link?',
-    `It goes to ${host}. ` +
-    (disguised ? 'Careful: the address puts other text before an @ sign to look like a different site; it really goes to ' + host + '. ' : '') +
-    (lookalike ? 'Careful: this address uses look-alike characters and may imitate another site. ' : '') +
-    'It opens in a new tab outside Ghost Chat, and that site will see your IP address.', 'Open link', { danger: lookalike || disguised, detail: u.href });
-  if (ok) window.open(u.href, '_blank', 'noopener,noreferrer');
-}
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s){1,12}$/u;
 
 function newRecord(id, side, ts, extra = {}) {
@@ -7346,11 +8090,16 @@ function setTimer(secs, by) {
   $('timerBtn').setAttribute('aria-label', 'Disappearing messages: ' + (secs ? fmtSecs(secs) : 'off'));
   $('railTimer').textContent = secs ? fmtSecs(secs) : 'Off';
   for (const b of $('timerMenu').querySelectorAll('[data-secs]')) b.setAttribute('aria-checked', String(Number(b.dataset.secs) === secs));
+  syncCustom(secs);
   const who = by === 'me' ? 'You' : nameOf(by);
   sys(secs ? `${who} set messages to disappear after ${fmtSecs(secs)}.` : `${who} turned off disappearing messages.`, secs ? 'is-warn' : '');
 }
 function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended) return; setTimer(secs, 'me'); session.send({ t: 'timer', secs }); }
 (function buildTimers() {
+  // The popup is a small dialog: a menu of choices, then the custom form (a form can't sit inside a menu).
+  const list = h('div', 'tm-list');
+  list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Disappear after reading, for everyone');
+  $('timerMenu').append(list);
   for (const [secs, label] of TIMERS) {
     const b = h('button', null, label);
     b.type = 'button'; b.dataset.secs = secs; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(secs === 0));
@@ -7359,9 +8108,55 @@ function chooseTimer(secs) { if (secs === burnSecs || !session || session.ended)
     const m = h('button', 'tm-item', secs ? label : 'Off');
     m.type = 'button'; m.dataset.secs = secs; m.setAttribute('role', 'menuitemradio'); m.setAttribute('aria-checked', String(secs === 0));
     m.onclick = () => { closeTimerMenu(); chooseTimer(secs); $('input').focus(); };
-    $('timerMenu').append(m);
+    list.append(m);
   }
+  // "Custom…": a number, a unit and Set, in the composer menu and in the panel.
+  const wrap = h('div', 'timer-options-wrap');
+  const seg = $('timerOptions'); seg.replaceWith(wrap); wrap.append(seg);
+  const pb = h('button', 'seg-custom btn btn-ghost btn-sm', 'Custom…');
+  pb.type = 'button'; pb.id = 'timerCustomPanel'; pb.setAttribute('aria-expanded', 'false');
+  const pf = customForm(() => { pf.hidden = true; pb.setAttribute('aria-expanded', 'false'); });
+  pb.onclick = () => { const open = pf.hidden; pf.hidden = !open; pb.setAttribute('aria-expanded', String(open)); if (open) pf.querySelector('.tm-num').focus(); };
+  wrap.append(pb, pf);
+  const mb = h('button', 'tm-item tm-custom-btn', 'Custom…');
+  mb.type = 'button'; mb.id = 'timerCustomMenu'; mb.setAttribute('role', 'menuitemradio'); mb.setAttribute('aria-checked', 'false');
+  const mf = customForm(() => { closeTimerMenu(); $('input').focus(); });
+  mb.onclick = () => { mf.hidden = !mf.hidden; if (!mf.hidden) mf.querySelector('.tm-num').focus(); };
+  list.append(mb);
+  $('timerMenu').append(mf);
 })();
+/** A small form that sets a custom timer. `done` runs after a valid Set. */
+function customForm(done) {
+  const f = h('form', 'tm-custom'); f.hidden = true; f.noValidate = true;
+  const num = h('input', 'tm-num'); num.type = 'number'; num.min = '1'; num.step = '1'; num.inputMode = 'numeric'; num.value = '2';
+  num.setAttribute('aria-label', 'Number');
+  const unit = h('select', 'tm-unit'); unit.setAttribute('aria-label', 'Unit');
+  for (const [v, l] of [[1, 'seconds'], [60, 'minutes'], [3600, 'hours']]) { const o = h('option', null, l); o.value = v; unit.append(o); }
+  unit.value = '3600';
+  const set = h('button', 'tm-set', 'Set'); set.type = 'submit';
+  const note = h('p', 'tm-note', 'From 5 seconds to 24 hours.'); note.setAttribute('aria-live', 'polite');
+  f.append(num, unit, set, note);
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = Number(num.value), secs = n * Number(unit.value);
+    if (!Number.isInteger(n) || n < 1 || !validTimer(secs) || secs === 0) {
+      note.textContent = 'Pick a whole number between 5 seconds and 24 hours.'; note.classList.add('is-bad'); num.focus(); return;
+    }
+    note.textContent = 'From 5 seconds to 24 hours.'; note.classList.remove('is-bad');
+    f.hidden = true; done(); chooseTimer(secs);
+  });
+  // Keys typed here belong to the form, not to the menu or the page shortcuts.
+  f.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+  return f;
+}
+function syncCustom(secs) {
+  const custom = !!secs && !isPreset(secs);
+  for (const id of ['timerCustomPanel', 'timerCustomMenu']) {
+    const b = $(id); if (!b) continue;
+    if (b.getAttribute('role') === 'menuitemradio') b.setAttribute('aria-checked', String(custom)); else b.classList.toggle('is-on', custom);
+    b.textContent = custom ? 'Custom · ' + fmtSecs(secs) : 'Custom…';
+  }
+}
 function closeTimerMenu() { $('timerMenu').hidden = true; $('timerBtn').setAttribute('aria-expanded', 'false'); }
 $('timerBtn').onclick = () => {
   const open = $('timerMenu').hidden;
@@ -7498,7 +8293,7 @@ function onMessage(o) {
     }
     case 'timer': {
       const secs = Number(o.secs);
-      if (TIMERS.some(([t]) => t === secs) && secs !== burnSecs && withinBudget(from)) setTimer(secs, from);
+      if (validTimer(secs) && secs !== burnSecs && withinBudget(from)) setTimer(secs, from);
       return;
     }
   }
@@ -8117,6 +8912,8 @@ function resetChat() {
   $('railRoute').textContent = '—'; $('railLatency').textContent = '—'; $('railKeys').textContent = '0'; $('railTimer').textContent = 'Off'; $('railCode').textContent = '—';
   $('timerBtn').classList.remove('is-on'); $('timerBtn').setAttribute('aria-label', 'Disappearing messages: off'); closeTimerMenu();
   for (const b of $('timerMenu').querySelectorAll('[data-secs]')) b.setAttribute('aria-checked', String(b.dataset.secs === '0'));
+  for (const b of $('timerOptions').children) b.setAttribute('aria-checked', String(b.dataset.secs === '0'));
+  syncCustom(0); for (const f of document.querySelectorAll('.tm-custom')) f.hidden = true;
   $('chat').classList.remove('is-group'); closeRail(); showTab('safety');
   // Leave no names behind from the last room, even in hidden markup.
   noticeLog.clear();
@@ -8197,7 +8994,7 @@ document.addEventListener('keydown', (e) => {
   escPresses = escPresses.filter((t) => now - t < 1000).concat(now);
   if ($('chat').classList.contains('is-on') && escPresses.length >= 3) return panic();
   if (!$('dialog').hidden) return closeDialog(false);
-  if (openSheetEl) return closeSheet();
+  if (sheetIsOpen()) return closeSheet();
   if ($('joinScreen').classList.contains('is-on')) return leaveJoin();
   if (!$('viewer').hidden) return closeViewer();
   if (!$('msgMenu').hidden) return closeMenu();

@@ -9,21 +9,24 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+// Line endings are normalised, so a Windows checkout (CRLF) builds the same bytes as CI.
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const REPO = 'https://github.com/w3bcooki3/ghostchat';
 
 // CSS with fonts as data: URIs
 let css = (read('css/themes.css') + '\n' + read('css/app.css')).replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) =>
   `url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'fonts', f)).toString('base64')})`);
 
-// --test-signal=PORT produces dist/ghostchat.test.html wired to a local PeerJS server (for CI only).
+// --test-signal=PORT produces dist/ghostchat.test.html wired to a local signaling server (for
+// CI only); --test-signal-path=/gc for the reference PeerJS server instead of the Worker's /s/.
 const testPort = (process.argv.find((a) => a.startsWith('--test-signal=')) || '').split('=')[1];
+const testPath = (process.argv.find((a) => a.startsWith('--test-signal-path=')) || '--test-signal-path=/s/').split('=')[1];
 
 // Minimal module linker for our own ES modules plus the vendored ML-KEM build.
 // Order = dependency order (each module only imports ones listed before it).
-const order = ['config', 'protocol', 'local', 'relay', 'ice', 'session', 'room', 'netcheck', 'fx',
-  'ui/sanitize', 'ui/dom', 'ui/handshake', 'ui/media', 'app'];
-const key = (name) => name.replace(/\//g, '_');
+const order = ['config', 'protocol', 'local', 'relay', 'ice', 'session', 'room', 'netcheck', 'fx', 'drop',
+  'ui/sanitize', 'ui/dom', 'ui/links', 'ui/handshake', 'ui/media', 'ui/drop-ui', 'ui/sheets', 'ui/appearance', 'app'];
+const key = (name) => name.replace(/[\/-]/g, '_');
 /** Resolves an import specifier relative to the importing module (both under js/). */
 function resolve(from, spec) {
   const parts = from.split('/').slice(0, -1);
@@ -49,7 +52,8 @@ let bundle = 'const __mods = {};\n';
 for (const name of order) {
   let src = read(`js/${name}.js`);
   if (testPort && name === 'config') src = src
-    .replace(/host: '0\.peerjs\.com',\s*port: 443,\s*path: '\/',\s*secure: true,/, `host: '127.0.0.1', port: ${testPort}, path: '/gc', secure: false,`)
+    .replace(/host: '[^']*',\s*port: \d+,\s*path: '[^']*',\s*secure: (?:true|false),/, `host: '127.0.0.1', port: ${testPort}, path: '${testPath}', secure: false,`)
+    .replace(/export const DROP_URL = [^;]+;/, `export const DROP_URL = 'http://127.0.0.1:${testPort}';`)
     .replace('export const ICE_SERVERS = null;', 'export const ICE_SERVERS = [];').replace('export const PUBLIC_RELAY = true;', 'export const PUBLIC_RELAY = false;').replace(/export const RELAY_URL = [^;]+;/, 'export const RELAY_URL = null;');
   const exported = [];
   src = src.replace(/^import \{ ml_kem1024 \} from '\.\.\/vendor\/noble-ml-kem1024-0\.7\.1\.min\.js';$/m, 'const { ml_kem1024 } = __mods.mlkem;');
@@ -59,15 +63,15 @@ for (const name of order) {
     if (!order.includes(m) || order.indexOf(m) >= order.indexOf(name)) throw new Error(`${name}.js imports ${spec}, which isn't listed before it in the build order`);
     return key(m);
   };
-  src = src.replace(/^import \* as (\w+) from '(\.{1,2}\/[\w/.]+\.js)';$/gm, (_, ns, spec) => `const ${ns} = __mods.${dep(spec)};`);
-  src = src.replace(/^import \{([^}]+)\} from '(\.{1,2}\/[\w/.]+\.js)';$/gm, (_, names, spec) => `const {${names.replace(/\bas\b/g, ':')}} = __mods.${dep(spec)};`);
+  src = src.replace(/^import \* as (\w+) from '(\.{1,2}\/[\w/.-]+\.js)';$/gm, (_, ns, spec) => `const ${ns} = __mods.${dep(spec)};`);
+  src = src.replace(/^import \{([^}]+)\} from '(\.{1,2}\/[\w/.-]+\.js)';$/gm, (_, names, spec) => `const {${names.replace(/\bas\b/g, ':')}} = __mods.${dep(spec)};`);
   src = src.replace(/^export (async function|function|class|const|let)\s+([\w$]+)/gm, (_, kw, n) => { exported.push(n); return `${kw} ${n}`; });
-  if (/^\s*(import|export)\b/m.test(src)) throw new Error(`Unsupported import/export form in ${name}.js`);
+  if (/^\s*(import|export)\b/m.test(src)) throw new Error(`Unsupported import/export form in ${name}.js: ${src.match(/^\s*(import|export)\b.*$/m)[0].slice(0, 120)}`);
   bundle += `__mods.${key(name)} = (() => {\n${src}\nreturn { ${exported.join(', ')} };\n})();\n`;
 }
 const peerjs = read('vendor/peerjs-1.5.5.min.js');
 const sha = (s) => `'sha256-${crypto.createHash('sha256').update(s, 'utf8').digest('base64')}'`;
-const icon = `data:image/svg+xml;base64,${fs.readFileSync(path.join(root, 'icon.svg')).toString('base64')}`;
+const icon = `data:image/svg+xml;base64,${Buffer.from(read('icon.svg')).toString('base64')}`;
 
 let html = read('index.html');
 const cspOld = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1];

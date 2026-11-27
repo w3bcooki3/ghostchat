@@ -35,6 +35,19 @@ The relay also helps Ghost Chat tell you what's going on instead of leaving you 
 - **If nobody holds the room** (the creator ended the chat, left, or the code expired), you'll see *"This room isn't open"* within a few seconds.
 - **If the creator's phone has locked, or the browser was put in the background**, their page can't answer. You'll see *"The room exists, but the person who made it isn't answering"* within about ten seconds. Ask them to open Ghost Chat again, then try again.
 
+## It's also the introduction server
+
+Before two browsers can connect directly, they swap a few short messages: a WebRTC *offer*, an *answer* and some network *candidates*. The same Worker passes those too ([`signal.js`](signal.js)), so Ghost Chat no longer depends on the public PeerJS server. It speaks the PeerJS protocol, so the app's PeerJS library works unchanged.
+
+| | |
+|---|---|
+| **The room code, keys, names, messages** | ✗ Never sent to it. |
+| **The room name** (first 5 characters of the code) | ✓ It routes offers by it. The other 15 characters, which the encryption depends on, never leave your browsers. |
+| **IP addresses and network candidates** | ✓ Yes, that's what it passes along. |
+| **What it keeps** | Nothing. An ID exists only while its browser is connected, and an offer for someone who isn't connected waits at most 5 seconds. |
+
+Limits: IDs up to 64 characters, messages up to 32 KB, 300 messages per 10 seconds per connection (anything over closes it), up to 32 offers waiting for one ID, and the same per-IP connection limit as the relay. Keep-alive heartbeats are answered by Cloudflare without running any code, so they cost nothing.
+
 ---
 
 ## Running your own relay
@@ -66,14 +79,17 @@ npx wrangler deploy
 1. In `wrangler.toml`, set `ALLOWED_ORIGINS` to your site's address, for example `https://<you>.github.io`. Separate several addresses with commas.
 2. In `js/config.js`, set:
    ```js
+   export const SIGNALING = { host: 'ghostchat-relay.<your-subdomain>.workers.dev', port: 443, path: '/s/', secure: true, key: 'peerjs' };
    export const RELAY_URL = 'wss://ghostchat-relay.<your-subdomain>.workers.dev';
    ```
-3. In `index.html`, add the same address to `connect-src` in the Content-Security-Policy.
+3. In `index.html` and `_headers`, put both `https://ghostchat-relay.<your-subdomain>.workers.dev` and `wss://ghostchat-relay.<your-subdomain>.workers.dev` in `connect-src` in the Content-Security-Policy.
 4. Run `npm run build`, then push.
+
+**Deploy the Worker first, then the site.** The app now finds the other browser through this Worker. If the site goes live while the Worker is still the old version (without signaling), new chats can't start until the Worker is updated. `https://…workers.dev/s/peerjs/id` answers with a random ID (from your site's origin) once the new version is live.
 
 **Deploy the relay and the site together.** The relay and the app were updated together so a joiner is let in only once the creator's page answers. An older relay still works with the new app, but stuck-host detection needs both updated.
 
-**Free plan limits:** 100,000 requests a day. Each connection counts once, and incoming messages count about 20 to 1, so an hour of chatting uses a few hundred. Keep-alive pings are free.
+**Free plan limits:** 100,000 requests a day. Each connection counts once, and incoming messages count about 20 to 1. Keep-alive pings and heartbeats are free. Starting a chat costs a handful of requests for signaling; an hour of chatting through the relay uses a few hundred, and a direct chat uses almost none. If the daily allowance runs out, new chats can't start until midnight UTC; nothing is ever charged, because the free plan has no card.
 
 ### Testing it locally
 ```bash

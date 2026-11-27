@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S05ZmftrigUHgrQJ5Znm2ufa2HltxnS/s+crAkFjUmE='; style-src 'sha256-EYTgMWJkRke/DdydW2YIRep2bse/55N8JPBgS/1EYvI='; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S05ZmftrigUHgrQJ5Znm2ufa2HltxnS/s+crAkFjUmE='; style-src 'sha256-pWlHvc1EyEWJFsvjkxsihA3O8PsoTagQBX8XXMfeKLU='; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#F1F0EC">
@@ -326,6 +326,14 @@ p { max-width: 64ch; color: var(--fog); margin: 0 0 14px; }
 .sn { display: grid; grid-template-columns: repeat(6, auto); justify-content: start; gap: 6px 22px; margin: 22px 0 14px; padding: 20px 24px; width: fit-content; max-width: 100%; border: 1px solid var(--ecto-line); border-radius: 18px; background: var(--hull); font: 500 clamp(17px, 2vw, 22px) var(--f-mono); letter-spacing: .05em; font-variant-numeric: tabular-nums; }
 .note { font-size: 13px; color: var(--fog); }
 
+/* Check the copy you run */
+.copy .seq { margin: 18px 0 8px; max-width: 760px; }
+.copy .seq li { min-width: 0; }
+.copy .seq li > * { min-width: 0; max-width: 100%; }
+.copy .seq li > span { color: var(--fog); }
+.cmd { margin: 6px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--hull); overflow-x: auto; white-space: pre; font-size: 13.5px; }
+.cmd code { color: var(--paper); }
+
 /* Limits */
 .limit-list { margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(28px, 5vw, 64px); }
 .limit-list div { padding: 18px 0; border-top: 1px solid var(--line); }
@@ -462,7 +470,7 @@ html[data-type="clean"] .brand { font-size: 19px; letter-spacing: -.01em; }
 
   <section class="matrix-sec wrap" aria-labelledby="matrixTitle">
     <h2 id="matrixTitle">Everything at a glance</h2>
-    <div class="matrix-scroll"><table class="matrix" id="matrix"></table></div>
+    <div class="matrix-scroll" tabindex="0" role="region" aria-label="Who sees what, table"><table class="matrix" id="matrix"></table></div>
     <p class="legend"><span class="st st-yes" aria-hidden="true"></span> Can see <span class="st st-part" aria-hidden="true"></span> Partly, see notes above <span class="st st-no" aria-hidden="true"></span> Can't see <span class="legend-changed">Highlighted: improved by Maximum privacy</span></p>
   </section>
 
@@ -504,8 +512,20 @@ html[data-type="clean"] .brand { font-size: 19px; letter-spacing: -.01em; }
       <div><dt>The other person</dt><dd>They can screenshot or copy anything. Disappearing messages clear both screens; they can't stop someone determined to keep a copy.</dd></div>
       <div><dt>That you're connected at all</dt><dd>The introduction server, any relay, and your network can see IP addresses and when a conversation starts and ends. Constant-rate traffic hides when you talk, not that you're talking. A VPN or Tor, and running your own servers, reduce what's left.</dd></div>
       <div><dt>Your IP address, by default</dt><dd>Direct connections show each side's IP address to the other. Choose <em>Maximum</em> privacy before connecting to route through a relay instead.</dd></div>
-      <div><dt>Whoever serves the page</dt><dd>The site hosting Ghost Chat decides what code you run. Use a copy you trust, or host the single-file version yourself.</dd></div>
+      <div><dt>Whoever serves the page</dt><dd>The site hosting Ghost Chat decides what code you run. If that matters to you, <a href="#copyTitle">check the copy you run</a> instead of trusting the website.</dd></div>
     </dl>
+  </section>
+
+  <section class="copy wrap" aria-labelledby="copyTitle">
+    <h2 id="copyTitle">Check the copy you run</h2>
+    <p>Encryption can't protect you from the page itself. If the website serving Ghost Chat were ever taken over, it could send you different code. Each release is a single file you can check and then open straight from your disk, so the website is no longer in the way.</p>
+    <ol class="seq">
+      <li><strong>Download it</strong><span>Get <code>ghostchat.html</code> and <code>SHA256SUMS</code> from the <a href="https://github.com/w3bcooki3/ghostchat/releases" rel="noopener noreferrer">releases page</a>. GitHub builds them from the tagged source code; nobody uploads them by hand.</span></li>
+      <li><strong>Check the fingerprint</strong><span>The file's SHA-256 must match the one listed:</span><pre class="cmd" tabindex="0"><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre><span>On Windows: <code>Get-FileHash ghostchat.html</code>, then compare by eye.</span></li>
+      <li><strong>Check who built it</strong><span>Every release carries a signed record of the exact commit and workflow that built it:</span><pre class="cmd" tabindex="0"><code>gh attestation verify ghostchat.html --repo w3bcooki3/ghostchat</code></pre></li>
+      <li><strong>Open it from your disk</strong><span>Double-click the file. It works offline from the file itself, with the same encryption and the same introduction server and relay, and nothing it runs can change without changing its fingerprint.</span></li>
+    </ol>
+    <p class="note">The build is reproducible: <code>npm ci &amp;&amp; node tools/build.mjs</code> on the tagged source produces the same bytes, so you can also rebuild it yourself and compare.</p>
   </section>
 
   <section class="specs wrap" aria-labelledby="specTitle">
@@ -521,7 +541,8 @@ html[data-type="clean"] .brand { font-size: 19px; letter-spacing: -.01em; }
       <div><dt>Forward secrecy</dt><dd>Each message key is derived and then discarded; old keys can't be recomputed</dd></div>
       <div><dt>Tampering</dt><dd>Any altered, replayed, dropped or reordered message closes the connection</dd></div>
       <div><dt>Message sizes</dt><dd>Padded to 256 B, 1 KB, 4 KB, 16 KB or 64 KB</dd></div>
-      <div><dt>Storage</dt><dd>None. No cookies, localStorage, IndexedDB or cache</dd></div>
+      <div><dt>Storage</dt><dd>None in your browser: no cookies, localStorage, IndexedDB or cache</dd></div>
+      <div><dt>One-time notes</dt><dd>Sealed (AES-256-GCM) with a key that exists only in the link; held on the relay until opened once, deleted, or 3 days at most</dd></div>
     </dl>
     <div class="mil">
       <h3>Is it "military grade"?</h3>

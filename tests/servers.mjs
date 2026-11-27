@@ -6,15 +6,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PeerServer } from 'peer';
+import { startSignalShim } from './signal-shim.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 
 export async function startServers({ appPort = 0, signalPort = 0, test = true, deadSignal = false, inviteMs = 0, deadRelay = false, relayUrl = null } = {}) {
-  const signal = await new Promise((resolve) => {
-    const s = PeerServer({ port: signalPort, host: '127.0.0.1', path: '/gc', allow_discovery: false }, (srv) => resolve(srv));
-    void s;
-  });
+  // Signaling: the real Worker code (relay/signal.js) by default; GC_SIGNAL=peer uses the
+  // reference PeerJS server instead, to check the two behave the same.
+  const usePeer = process.env.GC_SIGNAL === 'peer';
+  const sPath = usePeer ? '/gc' : '/s/';
+  const signal = usePeer
+    ? await new Promise((resolve) => { PeerServer({ port: signalPort, host: '127.0.0.1', path: '/gc', allow_discovery: false }, (srv) => resolve(srv)); })
+    : await startSignalShim({ port: signalPort });
   // deadSignal: point the app at a port nothing listens on (signaling server unreachable).
   const sPort = deadSignal ? 9 : signal.address().port;
   const server = http.createServer((req, res) => {
@@ -28,10 +32,11 @@ export async function startServers({ appPort = 0, signalPort = 0, test = true, d
       const rel = path.relative(root, file).replaceAll('\\', '/');
       if (rel === 'js/config.js') {
         body = buf.toString('utf8')
-          .replace(/host: '0\.peerjs\.com',\s*port: 443,\s*path: '\/',\s*secure: true,/, `host: '127.0.0.1', port: ${sPort}, path: '/gc', secure: false,`)
+          .replace(/host: '[^']*',\s*port: \d+,\s*path: '[^']*',\s*secure: (?:true|false),/, `host: '127.0.0.1', port: ${sPort}, path: '${sPath}', secure: false,`)
           .replace('export const ICE_SERVERS = null;', 'export const ICE_SERVERS = [];').replace('export const PUBLIC_RELAY = true;', 'export const PUBLIC_RELAY = false;');
         if (deadRelay) body = body.replace('export const ICE_SERVERS = [];', "export const ICE_SERVERS = [{ urls: 'turn:127.0.0.1:9', username: 'x', credential: 'y' }];");
         body = body.replace(/export const RELAY_URL = [^;]+;/, `export const RELAY_URL = ${relayUrl ? `'${relayUrl}'` : 'null'};`);   // never the production relay
+        body = body.replace(/export const DROP_URL = [^;]+;/, `export const DROP_URL = ${usePeer ? 'null' : `'http://127.0.0.1:${sPort}'`};`);
         if (inviteMs) body = body.replace('inviteTtlMs: 10 * 60_000', `inviteTtlMs: ${inviteMs}`);
       }
       if (rel.endsWith('.html')) {

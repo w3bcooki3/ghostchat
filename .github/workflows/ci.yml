@@ -1,0 +1,32 @@
+# Every push and pull request: unit tests, a check that the committed single-file build is
+# exactly what the source produces, and the real-browser tests.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: The committed dist/ matches a fresh build
+        run: |
+          node tools/build.mjs
+          git diff --exit-code -- dist/ || { echo "::error::dist/ is out of date: run npm run build and commit it"; exit 1; }
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (signaling runs the real Worker code)
+        run: npm run test:e2e

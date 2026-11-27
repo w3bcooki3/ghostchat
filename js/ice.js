@@ -14,7 +14,6 @@ import { ICE_SERVERS, TURN_ENDPOINT, PUBLIC_RELAY } from './config.js';
 
 export const DEFAULT_STUN = [
   { urls: 'stun:stun.cloudflare.com:3478' },
-  { urls: 'stun:stun.l.google.com:19302' },
 ];
 
 const OPEN_RELAY_HOST = 'staticauth.openrelay.metered.ca';
