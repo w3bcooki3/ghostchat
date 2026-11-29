@@ -158,3 +158,20 @@ A security, design and architecture review. No malicious or injected code was fo
 - **The introduction server sees the room name** (first 5 of 20 characters), as before. It lets a mistyped code fail fast with "wrong code" instead of waiting; the other 15 characters, which the encryption depends on, never leave the browsers.
 - **A single signaling object serves everyone.** Fine for the free plan's scale; shard by room name if it ever isn't.
 - **Whoever opens a note's link first reads it.** "Already opened" tells the intended recipient after the fact.
+
+## Security review (late November 2026)
+
+A review of the code added since the last round (one-time notes with passphrases and check links, personal disappearing timers), plus another pass over the handshake, the message channel and the relay. Before and after: the 92 unit tests and the 44 real-browser tests pass, and the single-file build is still byte-for-byte reproducible from the source.
+
+**Checks that found nothing:**
+- **Handshake and channel:** hybrid P-384 + ML-KEM-1024 key exchange salted with the room key, two-way key confirmation, invalid-curve points rejected, constant-time comparisons, per-message keys with counters bound into the encryption, key material wiped on every failure path.
+- **Passphrase notes:** the server never holds the link key, so it can't test passphrases offline; stretching is PBKDF2-SHA-256 at 600,000 rounds; overlapping guesses are refused, not counted in parallel.
+- **Personal timers:** incoming values are range-checked and rate-limited per person, and another person's timer is announced, never applied to you.
+
+| Severity | Finding | Fix |
+|---|---|---|
+| Low | **A note's name was enough to burn it.** The server counted a passphrase guess, or handed over the sealed bytes, for anyone who knew the note's 128-bit name. The name is in the sender's check link and in every request path the relay receives, so someone with either could send five junk guesses and destroy a passphrase note, or "open" a plain one. They couldn't read anything, but the real recipient would be told "already opened". | Notes now store the hash of an **open token** derived from the link key alone, and opening must present it. Without it the server answers `forbidden` and changes nothing. Notes made before this have no open token and still open. Unit tests: a name-only caller can neither open nor burn either kind of note; an old-style note still opens. |
+| Low (DoS) | **Unbounded request bodies.** A note upload sent without a length, and the token body of open, delete and status requests, were read whole into the note's storage object before any size check. | Bodies are read with a cap: 2 MB for an upload, 512 bytes for a token. Unit test with streamed bodies. |
+
+**Deploying:** update the relay Worker (`npx wrangler deploy` in `relay/`) as well as the pages. Either order works: a new page still opens notes on an old relay (it falls back to the old request when the relay refuses the new one), and a new relay still opens notes made by an old page.
+
