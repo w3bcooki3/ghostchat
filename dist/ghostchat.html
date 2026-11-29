@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/51UcYAVCDMgBTJSL3dvQcmY+PnXKbGOzweMdOWJZ+Q=' 'sha256-FC0MRtLwlbdk7pIHK3lvfVvutGE6uJnShJn7UyPOyXY='; style-src 'sha256-+0gRnugDfSO+wM4io+ainI6ru8+Imw+lYi+6Cq9nbnM='; font-src data:; img-src blob: data:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/51UcYAVCDMgBTJSL3dvQcmY+PnXKbGOzweMdOWJZ+Q=' 'sha256-btYkT6ZcBOpJUATXx/HzECdh/pmWIdRwUPvhjwdo6Oo='; style-src 'sha256-+0gRnugDfSO+wM4io+ainI6ru8+Imw+lYi+6Cq9nbnM='; font-src data:; img-src blob: data:; media-src 'none'; connect-src https://ghostchat-relay.mrsaini281-678.workers.dev wss://ghostchat-relay.mrsaini281-678.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F1F0EC">
@@ -5922,6 +5922,9 @@ __mods.drop = (() => {
 //   key    — AES-256-GCM key for the contents
 //   delete — a token that lets the sender (or anyone with the link) delete it unread; the
 //            server only stores its SHA-256
+//   open   — a token that proves the link: the server hands the note out, or counts a
+//            passphrase guess, only to someone presenting it (it stores only its SHA-256), so
+//            knowing a note's name (from the sender's check link, say) can't open or burn it
 // The server (relay/drop.js) holds only the sealed bytes, padded to a fixed size step, until
 // someone opens it or it expires. Opening it deletes it in the same step.
 //
@@ -5966,12 +5969,13 @@ async function deriveDrop(K, pass = null) {
   const base = await hkdfBase(K);
   const id = hex(await hkdfBits(base, 'id', 128));
   const del = await hkdfBits(base, 'delete', 256);
-  if (pass == null) return { id, del, key: await hkdfKey(base, 'key'), auth: null };
+  const open = await hkdfBits(base, 'open', 256);
+  if (pass == null) return { id, del, open, key: await hkdfKey(base, 'key'), auth: null };
   const pw = await crypto.subtle.importKey('raw', te.encode(String(pass).normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
   const pk = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('ghostchat/drop/v1/pass:' + id), iterations: PASS_ROUNDS }, pw, 256));
   const both = new Uint8Array(64); both.set(K); both.set(pk, 32);
   const pbase = await hkdfBase(both);
-  return { id, del, key: await hkdfKey(pbase, 'key+pass'), auth: await hkdfBits(pbase, 'auth', 256) };
+  return { id, del, open, key: await hkdfKey(pbase, 'key+pass'), auth: await hkdfBits(pbase, 'auth', 256) };
 }
 const delHash = async (del) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', del)));
 
@@ -6059,7 +6063,7 @@ async function createDrop({ text, file, ttl, base, pass = null }, server = DROP_
   const d = await deriveDrop(K, pass);
   const body = await seal(d, pack({ text, file }));
   const auth = d.auth ? `&auth=${await delHash(d.auth)}` : '';
-  const r = await call(`/d/${d.id}?ttl=${ttl}&del=${await delHash(d.del)}${auth}`, { method: 'POST', body }, server);
+  const r = await call(`/d/${d.id}?ttl=${ttl}&del=${await delHash(d.del)}&open=${await delHash(d.open)}${auth}`, { method: 'POST', body }, server);
   if (r.status === 429) throw new DropError('busy');
   if (r.status === 413) throw new DropError('too-big');
   if (r.status !== 201) throw new DropError('server');
@@ -6072,13 +6076,18 @@ async function createDrop({ text, file, ttl, base, pass = null }, server = DROP_
  */
 async function takeDrop(K, server = DROP_URL, pass = null) {
   const d = await deriveDrop(K, pass);
-  const r = await call(`/d/${d.id}/take`, { method: 'POST', ...(d.auth ? { body: hex(d.auth) } : {}) }, server);
+  // The body proves the link (open token), then, for a note with a passphrase, the passphrase (auth).
+  let r = await call(`/d/${d.id}/take`, { method: 'POST', body: hex(d.open) + (d.auth ? hex(d.auth) : '') }, server);
+  // A relay from before open tokens refuses two tokens with 400 (a current one never does): ask it the old way.
+  if (r.status === 400 && d.auth) r = await call(`/d/${d.id}/take`, { method: 'POST', body: hex(d.auth) }, server);
   // 'opened': someone already opened it (if that wasn't you, someone else had the link);
   // 'deleted': the sender deleted it; 'locked': too many wrong passphrases destroyed it;
   // 'gone': expired, or never existed.
   if (r.status === 404) { const why = (await r.text().catch(() => '')).trim(); throw new DropError(['opened', 'deleted', 'locked'].includes(why) ? why : 'gone'); }
   if (r.status === 403) {
-    const m = /^wrong:(\d+)$/.exec((await r.text().catch(() => '')).trim());
+    const why = (await r.text().catch(() => '')).trim();
+    if (why === 'forbidden') throw new DropError('gone');            // not this link's note (it can't be opened with it)
+    const m = /^wrong:(\d+)$/.exec(why);
     const e = new DropError('wrong-pass'); e.left = m ? Number(m[1]) : 0; throw e;
   }
   if (r.status === 409) throw new DropError('network');            // another open was in progress: try again

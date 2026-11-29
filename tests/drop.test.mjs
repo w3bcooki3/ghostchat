@@ -282,3 +282,61 @@ test('check links: carry the name and delete token (never the key), and round-tr
   assert.equal(D.parseCheckLink('#drop-' + 'A'.repeat(43)), null);
   assert.ok(!link.includes(Buffer.from(K).toString('base64url')), 'the key is not in it');
 });
+
+test('open token: knowing only a note\'s name (from a check link) can neither open it nor burn it', async () => {
+  const env = makeEnv();
+  await withFetch(fetchVia(env), async () => {
+    for (const pass of [null, 'harbour lights']) {
+      const made = await D.createDrop({ text: 'meet at nine', ttl: 3600, base: 'https://me.github.io/', pass }, SERVER);
+      const take = (body) => worker.fetch(new Request(`${SERVER}/d/${made.id}/take`, { method: 'POST', body, headers: { Origin: 'https://me.github.io', 'CF-Connecting-IP': '198.51.100.7' } }), env);
+      // what the old server accepted: nothing, or a guessed passphrase token
+      for (let i = 0; i < 6; i++) {
+        const r = await take(i % 2 ? '' : 'ab'.repeat(32));
+        assert.equal(r.status, 403, 'refused without the link');
+        assert.equal((await r.text()).trim(), 'forbidden');
+      }
+      assert.deepEqual(await D.dropStatus(made.id, made.del, SERVER), { state: 'waiting' }, 'still there, nothing counted');
+      const link = D.parseDropLink(new URL(made.link).hash);
+      const got = await D.takeDrop(link.K, SERVER, pass);
+      assert.equal(got.text, 'meet at nine', 'the real link still opens it');
+    }
+  });
+});
+
+test('open token: a note made by an older client (no open token) still opens as before', async () => {
+  const env = makeEnv();
+  await withFetch(fetchVia(env), async () => {
+    const K = crypto.getRandomValues(new Uint8Array(32));
+    const d = await D.deriveDrop(K, null);
+    const sealed = await D.seal(d, D.pack({ text: 'from an old page' }));
+    const r = await fetch(`${SERVER}/d/${d.id}?ttl=3600&del=${await D.delHash(d.del)}`, { method: 'POST', body: sealed });
+    assert.equal(r.status, 201);
+    assert.equal((await D.takeDrop(K, SERVER)).text, 'from an old page');
+  });
+});
+
+test('bodies are read with a cap: an upload or a token sent without a length can\'t be read whole into memory', async () => {
+  const env = makeEnv();
+  const stream = (total) => new ReadableStream({ pull(c) { if (total <= 0) return c.close(); const n = Math.min(65536, total); total -= n; c.enqueue(new Uint8Array(n)); } });
+  const req = (path, total) => worker.fetch(new Request(`${SERVER}${path}`, { method: 'POST', body: stream(total), duplex: 'half', headers: { Origin: 'https://me.github.io', 'CF-Connecting-IP': '198.51.100.9' } }), env);
+  const id = 'ab'.repeat(16);
+  assert.equal((await req(`/d/${id}?ttl=3600&del=${'cd'.repeat(32)}`, 2097152 + 1)).status, 413, 'an upload one byte over 2 MB');
+  assert.equal((await req(`/d/${id}?ttl=3600&del=${'cd'.repeat(32)}`, 4096)).status, 201, 'a normal one, streamed');
+  assert.equal((await req(`/d/${id}/take`, 10_000_000)).status, 400, 'a 10 MB "token"');
+});
+
+test('open token: a new page still opens a passphrase note on a relay from before open tokens', async () => {
+  // The old relay: a take body must be empty or one 64-hex token (the passphrase token).
+  const env = makeEnv();
+  const oldWorker = (url, init = {}) => {
+    if (/\/take$/.test(String(url)) && init.body && !/^[0-9a-f]{64}$/.test(String(init.body))) return Promise.resolve(new Response('bad request', { status: 400 }));
+    return fetchVia(env)(url, init);
+  };
+  await withFetch(oldWorker, async () => {
+    const made = await D.createDrop({ text: 'old relay', ttl: 3600, base: 'https://me.github.io/', pass: 'four words here' }, SERVER);
+    // the old relay ignores the open token at creation: store it as it would have
+    const obj = env.objs.get(made.id); const meta = await obj.state.storage.get('meta'); delete meta.open; await obj.state.storage.put('meta', meta);
+    const link = D.parseDropLink(new URL(made.link).hash);
+    assert.equal((await D.takeDrop(link.K, SERVER, 'four words here')).text, 'old relay');
+  });
+});
