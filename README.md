@@ -42,9 +42,10 @@ That's it. Chat, send files, and close the tab when you're done.
 - **Unsend all mine** removes everything you sent from every screen. The host can also **clear the chat for everyone**.
 - Delivered and read receipts and a typing indicator, each of which you can turn off.
 - **Files up to 100 MB**, sent in encrypted pieces with a progress bar.
+- **Ghosts in chat:** a **hold-to-view photo** (seen only while held, for 3, 5 or 10 seconds, then gone; the sender is told it was viewed), a **doodle** that replays stroke by stroke, and a message that **opens later** (delivered now, shown after 1 minute to 8 hours). Photos are re-saved on your device first, so no location or camera details go with them.
 
-**One-time notes**
-- **Leave a note for someone who isn't online**, with an optional file up to 2 MB. It's sealed in your browser and the key lives only in the link. Whoever opens the link first reads it, and it's deleted from the server in the same step. If nobody opens it, it deletes itself after 1 hour, 1 day or 3 days.
+**Send a ghost (one-time links)**
+- **Send something to someone who isn't online**: a note (plain, typed out, decrypting or glitching in), a **meme card** (our own pictures or your photo, with top and bottom text), a **scratch card**, a **hold-to-view photo**, a **doodle**, or a note that **opens later** (within three days). A note can carry a file up to 2 MB. It's sealed in your browser and the key lives only in the link. Whoever opens the link first reads it, and it's deleted from the server in the same step. If nobody opens it, it deletes itself after 1 hour, 1 day or 3 days.
 - **If someone else opened it first, the real recipient is told** ("already opened") rather than shown nothing, so an intercepted link doesn't go unnoticed. The sender can also delete a note unread.
 - **Add a passphrase** so the link alone isn't enough. A wrong guess doesn't destroy the note; five wrong guesses do.
 - **See whether it was opened**, and when, from the note screen or later with a private check link that can't open the note.

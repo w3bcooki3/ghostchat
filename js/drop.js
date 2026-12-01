@@ -18,6 +18,12 @@
 // only SHA-256(auth) and hands the sealed bytes out only to someone presenting auth, so a
 // stolen link alone opens nothing, a wrong guess doesn't destroy the note, and guesses can
 // only be made online: the fifth wrong one destroys it.
+//
+// Ghosts: a note can also carry a "ghost" (header field g): a meme, a scratch card, a
+// hold-to-view photo, a doodle, typed-in text or a note that opens later. g is only data
+// (kinds, options, doodle strokes); pictures travel as the note's file. Older copies of the
+// app ignore g and show the text and file. An "opens later" time rides in the link after the
+// key ("#drop-<key>.<time>"), so the app can wait before opening it; the server never sees it.
 // Pure functions plus fetch; no DOM (unit-tested in tests/drop.test.mjs).
 import { DROP_URL } from './config.js';
 
@@ -28,7 +34,8 @@ export const DROP_MAX_FILE = 2 * 1024 * 1024 - 16 * 1024;   // with the text, fi
 export const DROP_TTLS = [[3600, '1 hour'], [86400, '1 day'], [259200, '3 days']];
 // Sealed sizes are rounded up to one of these, so the server learns only a rough size.
 const BUCKETS = [1024, 4096, 16384, 65536, 262144, 1048576, 2097152];
-const LINK_RE = /^#drop-(p-)?([A-Za-z0-9_-]{43})$/;
+const LINK_RE = /^#drop-(p-)?([A-Za-z0-9_-]{43})(?:\.([0-9a-z]{1,9}))?$/;
+const MAX_HEADER = 60 * 1024;
 export const PASS_ROUNDS = 600_000;
 export const PASS_MIN = 4;
 
@@ -65,11 +72,13 @@ export async function deriveDrop(K, pass = null) {
 export const delHash = async (del) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', del)));
 
 /** Plaintext layout: u32 header length | header JSON | file bytes | zero padding to a size step. */
-export function pack({ text = '', file = null }) {
+export function pack({ text = '', file = null, g = null }) {
   if (typeof text !== 'string' || text.length > DROP_MAX_TEXT) throw new DropError('too-long');
   if (file && file.bytes.length > DROP_MAX_FILE) throw new DropError('too-big');
   if (!text.trim() && !file) throw new DropError('empty');
-  const header = te.encode(JSON.stringify({ v: 1, t: text, ...(file ? { f: { n: String(file.name).slice(0, 255), s: file.bytes.length } } : {}) }));
+  if (g != null && (typeof g !== 'object' || Array.isArray(g))) throw new DropError('bad-ghost');
+  const header = te.encode(JSON.stringify({ v: 1, t: text, ...(file ? { f: { n: String(file.name).slice(0, 255), s: file.bytes.length } } : {}), ...(g ? { g } : {}) }));
+  if (header.length > MAX_HEADER) throw new DropError('too-long');
   const used = 4 + header.length + (file ? file.bytes.length : 0);
   const total = BUCKETS.find((b) => b >= used + 28) - 28;   // + IV and GCM tag = the bucket
   const out = new Uint8Array(total);
@@ -90,7 +99,9 @@ export function unpack(pt) {
     if (!Number.isSafeInteger(s) || s < 0 || s > DROP_MAX_FILE || 4 + hl + s > pt.length || typeof h.f.n !== 'string') throw new DropError('damaged');
     file = { name: h.f.n, bytes: pt.slice(4 + hl, 4 + hl + s) };
   }
-  return { text: h.t.slice(0, DROP_MAX_TEXT), file };
+  // g is passed on as data only; js/ui/ghost.js checks every field before anything uses it.
+  const g = h.g && typeof h.g === 'object' && !Array.isArray(h.g) ? h.g : null;
+  return { text: h.t.slice(0, DROP_MAX_TEXT), file, g };
 }
 
 const aad = (id) => te.encode('ghostchat/drop/v1:' + id);
@@ -108,12 +119,15 @@ export async function unseal(d, sealed) {
   } catch { throw new DropError('damaged'); }
 }
 
-export const linkFor = (base, K, needsPass = false) => base.split('#')[0] + '#drop-' + (needsPass ? 'p-' : '') + b64u(K);
-/** A "#drop-…" fragment: { K, needsPass }, or null. */
+/** at: optional "opens later" time (ms); it travels in the link, rounded down to the second. */
+export const linkFor = (base, K, needsPass = false, at = 0) => base.split('#')[0] + '#drop-' + (needsPass ? 'p-' : '') + b64u(K) + (at ? '.' + Math.floor(at / 1000).toString(36) : '');
+/** A "#drop-…" fragment: { K, needsPass, at }, or null. at is 0 unless the link opens later. */
 export function parseDropLink(hash) {
   const m = LINK_RE.exec(hash || '');
   if (!m) return null;
-  try { const K = unb64u(m[2]); return K.length === 32 ? { K, needsPass: !!m[1] } : null; } catch { return null; }
+  const at = m[3] ? parseInt(m[3], 36) * 1000 : 0;
+  if (!Number.isSafeInteger(at)) return null;
+  try { const K = unb64u(m[2]); return K.length === 32 ? { K, needsPass: !!m[1], at } : null; } catch { return null; }
 }
 /**
  * The sender's own "check link": the note's name and delete token, so they can later see
@@ -141,18 +155,20 @@ async function call(path, init, server = DROP_URL) {
 }
 
 /** Seals and uploads a note. Returns the link (the key lives only in it) and how to delete it. */
-export async function createDrop({ text, file, ttl, base, pass = null }, server = DROP_URL) {
+export async function createDrop({ text, file, ttl, base, pass = null, g = null, at = 0 }, server = DROP_URL) {
   if (!DROP_TTLS.some(([t]) => t === ttl)) throw new DropError('bad-ttl');
+  // An "opens later" time has to fall while the note still exists on the server.
+  if (at && (!Number.isSafeInteger(at) || at <= Date.now() || at >= Date.now() + ttl * 1000)) throw new DropError('bad-time');
   if (pass != null && String(pass).normalize('NFKC').length < PASS_MIN) throw new DropError('short-pass');
   const K = crypto.getRandomValues(new Uint8Array(32));
   const d = await deriveDrop(K, pass);
-  const body = await seal(d, pack({ text, file }));
+  const body = await seal(d, pack({ text, file, g }));
   const auth = d.auth ? `&auth=${await delHash(d.auth)}` : '';
   const r = await call(`/d/${d.id}?ttl=${ttl}&del=${await delHash(d.del)}&open=${await delHash(d.open)}${auth}`, { method: 'POST', body }, server);
   if (r.status === 429) throw new DropError('busy');
   if (r.status === 413) throw new DropError('too-big');
   if (r.status !== 201) throw new DropError('server');
-  return { link: linkFor(base, K, pass != null), id: d.id, del: d.del, expiresAt: Date.now() + ttl * 1000, size: body.length, needsPass: pass != null };
+  return { link: linkFor(base, K, pass != null, at), id: d.id, del: d.del, expiresAt: Date.now() + ttl * 1000, size: body.length, needsPass: pass != null };
 }
 
 /**

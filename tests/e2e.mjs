@@ -281,7 +281,7 @@ await test('a third browser with the right room but wrong secret is refused; cha
 
 await test('dropped link resumes automatically, proves continuity, delivers queued messages', async () => {
   const before = await S.A.getAttribute('#safetyNumber', 'data-value');
-  await S.A.click('#panelBtn'); await S.A.click('#markVerified'); await S.A.click('#panelClose');
+  await S.A.click('#panelBtn'); await S.A.click('#pane-root [data-go="sn"]'); await S.A.click('#markVerified'); await S.A.click('#panelClose');
   await S.B.evaluate(() => window.__ghost.session.active.conn.peerConnection.close());
   await S.A.waitForSelector('#banner:not([hidden])', { timeout: 15000 });
   await say(S.A, 'sent while offline');
@@ -314,7 +314,7 @@ await test('a newcomer with the full, correct code waits for the host; Deny turn
 });
 
 await test('constant-rate mode: syncs to the peer and every frame on the wire is identical in size', async () => {
-  await S.A.click('#panelBtn'); await S.A.click('[data-ptab="privacy"]'); await S.A.click('label:has(#optShape)'); await S.A.click('#panelClose');
+  await S.A.click('#panelBtn'); await S.A.click('label:has(#optShape)'); await S.A.click('#panelClose');
   await S.B.waitForSelector('.sys.is-good >> text=constant-rate traffic', { timeout: 5000 });
   assert(await S.B.isChecked('#optShape'), 'peer toggle follows');
   await S.A.waitForTimeout(600);
@@ -342,14 +342,14 @@ await test('constant-rate mode: syncs to the peer and every frame on the wire is
   assert(await S.A.evaluate(() => window.__ghost.session.shaping) === true, 'A still shaping after the peer said off');
   assert(await S.A.isChecked('#optShape'), 'A: toggle still on');
   // B adds its own request; A withdrawing then leaves it on, because B still wants it.
-  await S.B.click('#panelBtn'); await S.B.click('[data-ptab="privacy"]'); await S.B.click('label:has(#optShape)'); await S.B.click('#panelClose');
+  await S.B.click('#panelBtn'); await S.B.click('label:has(#optShape)'); await S.B.click('#panelClose');
   await S.A.waitForTimeout(500);
-  await S.A.click('#panelBtn'); await S.A.click('[data-ptab="privacy"]'); await S.A.click('label:has(#optShape)'); await S.A.click('#panelClose');
+  await S.A.click('#panelBtn'); await S.A.click('label:has(#optShape)'); await S.A.click('#panelClose');
   await S.A.waitForSelector('.sys >> text=It stays on here because', { timeout: 5000 }).catch(() => {});
   await S.B.waitForSelector('.sys >> text=It stays on here because you turned it on', { timeout: 5000 });
   assert(await S.A.evaluate(() => window.__ghost.session.shaping) === true, 'A still shaping: B wants it');
   // Once B withdraws too, it's off for both.
-  await S.B.click('#panelBtn'); await S.B.click('[data-ptab="privacy"]'); await S.B.click('label:has(#optShape)'); await S.B.click('#panelClose');
+  await S.B.click('#panelBtn'); await S.B.click('label:has(#optShape)'); await S.B.click('#panelClose');
   await S.A.waitForSelector('.sys >> text=turned off constant-rate traffic.', { timeout: 5000 });
   await S.A.waitForFunction(() => window.__ghost.session.shaping === false, null, { timeout: 3000 });
   assert(await S.B.evaluate(() => window.__ghost.session.shaping) === false, 'B stopped shaping');
@@ -357,7 +357,7 @@ await test('constant-rate mode: syncs to the peer and every frame on the wire is
 });
 
 await test('disappearing messages: your timer is yours; your messages vanish on both sides, theirs follow their own', async () => {
-  await S.A.click('#panelBtn'); await S.A.click('[data-ptab="safety"]');
+  await S.A.click('#panelBtn'); await S.A.click('#pane-root [data-go="timer"]');
   await S.A.click('#timerOptions button[data-secs="10"]');
   await S.A.click('#panelClose');
   await S.B.waitForSelector('.sys >> text=/messages disappear 10 s after you read them/', { timeout: 5000 });
@@ -370,12 +370,12 @@ await test('disappearing messages: your timer is yours; your messages vanish on 
   await S.B.waitForFunction(() => ![...document.querySelectorAll('.bubble')].some((b) => b.textContent === 'self-destructing'), null, { timeout: 15000 });
   await S.A.waitForFunction(() => ![...document.querySelectorAll('.bubble')].some((b) => b.textContent === 'self-destructing'), null, { timeout: 15000 });
   assert(await S.A.evaluate(() => [...document.querySelectorAll('.msg.them .bubble')].some((b) => b.textContent === 'stays put')), 'B\'s message had no timer, so it stays');
-  await S.A.click('#panelBtn'); await S.A.click('[data-ptab="safety"]'); await S.A.click('#timerOptions button[data-secs="0"]'); await S.A.click('#panelClose');
+  await S.A.click('#panelBtn'); await S.A.click('#pane-root [data-go="timer"]'); await S.A.click('#timerOptions button[data-secs="0"]'); await S.A.click('#panelClose');
   await S.B.waitForSelector('.sys >> text=/messages no longer disappear/', { timeout: 5000 });
 });
 
 await test('ending the session notifies the peer and wipes local state', async () => {
-  await S.A.click('#panelBtn'); await S.A.click('[data-ptab="safety"]');
+  await S.A.click('#panelBtn');
   await S.A.click('#endBtn');
   await S.A.click('#dialogOk');
   await S.A.waitForSelector('#home.is-on');
@@ -588,15 +588,24 @@ await test('chat layout: room rail, details tabs, timer menu, message layouts', 
   assert(await B.isHidden('#railInvite') && await B.isVisible('#railInviteNote'), 'members see why they can\'t invite');
   assert(await A.isVisible('#railInvite'), 'the host can invite from the rail');
   assert(/Encrypted for Rhea only/.test(await B.textContent('#encFor')), 'composer says who it is encrypted for: ' + await B.textContent('#encFor'));
-  // Details: one tab at a time, arrow keys move between tabs.
-  assert(await B.isVisible('#pane-safety') && await B.isHidden('#pane-privacy'), 'safety tab first');
-  await B.click('[data-ptab="privacy"]');
-  assert(await B.isVisible('#optShape + .toggle-ui') && await B.isHidden('#pane-safety'), 'privacy tab shows');
-  await B.focus('[data-ptab="privacy"]'); await B.keyboard.press('ArrowRight');
-  assert(await B.isVisible('#pane-look'), 'arrow key moves to the next tab');
-  // The rail's appearance button opens the Theme tab; the verify chip opens Safety.
-  await B.click('[data-ptab="keys"]'); await B.click('#railLook');
-  assert(await B.isVisible('#pane-look'), 'appearance button opens the theme tab');
+  // Details: one list with each setting's value; rows open pages; Details, Escape or ← go back.
+  assert(await B.isVisible('#pane-root') && await B.isHidden('#pane-safety'), 'the list first');
+  assert(await B.isVisible('#optShape + .toggle-ui') && await B.isVisible('#endBtn'), 'toggles and room actions are on the list');
+  assert(/\d\/4/.test(await B.textContent('#protScore')), 'protection score on the list');
+  await B.click('#pane-root [data-go="prot"]');
+  assert(await B.isVisible('#pane-prot') && await B.isHidden('#pane-root'), 'a row opens its page');
+  assert(await B.locator('#protList .pp-check').count() === 4, 'four protection checks');
+  await B.keyboard.press('Escape');
+  assert(await B.isVisible('#pane-root') && await B.isVisible('#panel'), 'Escape goes back to the list, panel stays open');
+  await B.click('#pane-root [data-go="sn"]');
+  await B.click('#snCompare');
+  assert(/Group 1 of 12/.test(await B.textContent('#snStepOf')), 'compare together goes group by group');
+  for (let i = 0; i < 12; i++) await B.click('#snStepNext');
+  assert(await B.locator('#verifyChip.is-verified').count() === 1, 'all twelve matching marks it verified');
+  await B.click('#pane-safety [data-pback]');
+  assert(/Verified/.test(await B.textContent('#pSnVal')), 'the list shows the new value');
+  await B.click('#pane-root [data-go="enc"]'); await B.click('#railLook');
+  assert(await B.isVisible('#pane-look'), 'appearance button opens the theme page');
   // Message layout: lines shows names (yours too) and avatars; bubbles hides your own name.
   await say(A, 'layout check');
   await B.waitForSelector('.msg.them >> text=layout check');
@@ -698,7 +707,7 @@ await test('replies to photos resolve on both screens, quotes jump to the origin
   await B.waitForSelector('.msg.me.flash', { timeout: 2000 });
   // The verify button is an action while there's someone to verify.
   assert(/Verify identity/.test(await A.textContent('#verifyChip')), await A.textContent('#verifyChip'));
-  await A.click('#panelBtn'); await A.click('[data-ptab="safety"]'); await A.click('#endBtn'); await A.click('#dialogOk');
+  await A.click('#panelBtn'); await A.click('#endBtn'); await A.click('#dialogOk');
   await B.waitForSelector('#chat.composer-locked', { timeout: 10000 });
   assert(await B.isDisabled('#input') && await B.isDisabled('#attachBtn') && await B.isDisabled('#timerBtn'), 'everything in the composer is disabled');
   assert(/ended/.test(await B.getAttribute('#input', 'placeholder')), 'the message box says why');
@@ -955,6 +964,7 @@ await test('phone layout: action sheet, swipe-to-reply, session bottom sheet, no
   const pb = await B.locator('#panel').boundingBox();
   assert(pb.y > 60 && Math.abs(pb.y + pb.height - 844) < 2, `panel docks to the bottom as a sheet (${pb.y}+${pb.height})`);
   assert(await B.isVisible('#panicSheetBtn'), 'panic lives in the sheet on phones');
+  await B.click('#pane-root [data-go="sn"]');
   await B.click('#markVerified', { timeout: 3000 });   // controls inside the sheet must be tappable above the scrim
   assert(await B.locator('#verifyChip.is-verified').count() === 1, 'sheet controls work');
   await B.click('#panelClose');
@@ -1030,6 +1040,78 @@ await test('colour themes: every theme applies, Auto follows the device, nothing
   const stored = await P.evaluate(() => ({ ls: localStorage.length, ss: sessionStorage.length, ck: document.cookie }));
   assert(stored.ls === 0 && stored.ss === 0 && !stored.ck, 'nothing stored: ' + JSON.stringify(stored));
   await P.context().close();
+});
+
+await test('ghosts in chat: a doodle replays, "opens later" stays shut until its time, a hold-to-view photo is seen once', async () => {
+  const { A, B } = await pair('Gina', 'Hal');
+  // doodle
+  await A.click('#ghostBtn'); await A.click('#ghmDoodle');
+  const box = await A.locator('#chatPad').boundingBox();
+  await A.mouse.move(box.x + 60, box.y + 80); await A.mouse.down();
+  for (let i = 0; i < 25; i++) await A.mouse.move(box.x + 60 + i * 12, box.y + 80 + Math.sin(i / 4) * 50);
+  await A.mouse.up();
+  await A.click('#doodleSend');
+  await B.waitForSelector('.msg.them .gx canvas', { timeout: 8000 });
+  await B.waitForSelector('.msg.them .gx-replay:not([hidden])', { timeout: 10000 });
+  // opens later: delivered, but the text isn't on the page until the time comes
+  await A.click('#ghostBtn'); await A.click('#ghmLater');
+  await A.fill('#laterText', 'Look under your desk');
+  await A.click('#laterWhen [data-v="60"]'); await A.click('#laterSend');
+  await B.waitForSelector('.msg.them .gx-lock', { timeout: 8000 });
+  assert(!(await B.content()).includes('Look under your desk'), 'the text stays hidden until its time');
+  await B.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 61_000; });
+  await B.waitForFunction(() => [...document.querySelectorAll('.msg.them .gx-text')].some((e) => e.textContent === 'Look under your desk'), null, { timeout: 6000 });
+  // hold to view: re-encoded (no metadata), visible only while held, then gone; the sender is told
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await A.setInputFiles('#ghostPhotoIn', { name: 'beach.png', mimeType: 'image/png', buffer: png });
+  await A.waitForSelector('#holdSheet:not([hidden])');
+  await A.click('#holdSecs [data-v="3"]'); await A.click('#holdSend');
+  const hold = B.locator('.msg.them .gh-hold');
+  await hold.waitFor({ timeout: 15000 });
+  await hold.scrollIntoViewIfNeeded();
+  assert(!(await hold.evaluate((e) => e.classList.contains('is-on'))), 'blurred until held');
+  const hb = await hold.boundingBox();
+  await B.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await B.mouse.down();
+  await B.waitForTimeout(3600); await B.mouse.up();
+  await B.waitForSelector('.msg.them .gx-gone', { timeout: 3000 });
+  await A.waitForFunction(() => [...document.querySelectorAll('.msg.me .gx-st')].some((e) => /Viewed/.test(e.textContent)), null, { timeout: 6000 });
+  await A.context().close(); await B.context().close();
+});
+
+await test('ghost links: a meme and a doodle open once; an "opens later" link waits for its time', async () => {
+  const S = await page('Sender', { width: 390, height: 844 }), R = await page('Reader');
+  await S.click('#dropBtn');
+  await S.click('#ghKinds [data-k="meme"]');
+  await S.fill('#ghTop', 'top line'); await S.fill('#ghBottom', 'bottom line');
+  await S.click('#dropCreate');
+  await S.waitForSelector('#dropDone:not([hidden])', { timeout: 10000 });
+  assert(await S.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
+  const memeLink = (await S.textContent('#dropLink')).trim();
+  await R.goto(memeLink); await R.click('#dropReveal');
+  await R.waitForSelector('#ghStage .gh-frame img', { timeout: 10000 });
+  assert(await R.textContent('#dropShownTitle') === 'A meme for you', 'shown as a meme');
+  assert(await R.isHidden('#dropFileCard'), 'the picture is shown, not offered as a file');
+  // doodle
+  await S.click('#dropAnother'); await S.click('#ghKinds [data-k="doodle"]');
+  const box = await S.locator('#ghPad').boundingBox();
+  await S.mouse.move(box.x + 40, box.y + 40); await S.mouse.down();
+  for (let i = 0; i < 15; i++) await S.mouse.move(box.x + 40 + i * 14, box.y + 40 + i * 6);
+  await S.mouse.up();
+  await S.click('#dropCreate');
+  await S.waitForSelector('#dropDone:not([hidden])', { timeout: 10000 });
+  await R.goto((await S.textContent('#dropLink')).trim()); await R.click('#dropReveal');
+  await R.waitForSelector('#ghReplay:not([hidden])', { timeout: 12000 });
+  // opens later: the time is in the link; the button waits
+  await S.click('#dropAnother'); await S.click('#ghKinds [data-k="later"]');
+  await S.fill('#ghLater', 'Happy birthday');
+  await S.click('#dropCreate');
+  await S.waitForSelector('#dropDone:not([hidden])', { timeout: 10000 });
+  const later = (await S.textContent('#dropLink')).trim();
+  assert(/#drop-[A-Za-z0-9_-]{43}\.[0-9a-z]+$/.test(later), 'the opening time rides in the fragment');
+  await R.goto(later);
+  await R.waitForSelector('#ghLockBox:not([hidden])');
+  assert(await R.isDisabled('#dropReveal'), 'can\'t be opened before its time');
+  await S.context().close(); await R.context().close();
 });
 
 // ───────────────────────────── report ─────────────────────────────

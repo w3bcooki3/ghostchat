@@ -340,3 +340,38 @@ test('open token: a new page still opens a passphrase note on a relay from befor
     assert.equal((await D.takeDrop(link.K, SERVER, 'four words here')).text, 'old relay');
   });
 });
+
+test('ghosts: g rides in the sealed header, round-trips as data, and is size-limited', () => {
+  const g = { k: 'doodle', s: [[1, 8, 10, 20, 0, 30, 40, 16]], from: { n: 'Lunar Fox', a: '🦊' } };
+  const u = D.unpack(D.pack({ text: 'A doodle', g }));
+  assert.deepEqual(u.g, g);
+  assert.equal(D.unpack(D.pack({ text: 'plain' })).g, null, 'a plain note has no ghost');
+  assert.throws(() => D.pack({ text: 'x', g: [1, 2] }), /bad-ghost/);
+  assert.throws(() => D.pack({ text: 'x', g: { k: 'doodle', s: 'z'.repeat(70000) } }), /too-long/);
+  // A header whose g isn't an object is opened as a plain note.
+  const raw = new TextEncoder().encode(JSON.stringify({ v: 1, t: 'hi', g: 'nope' }));
+  const pt = new Uint8Array(4 + raw.length); new DataView(pt.buffer).setUint32(0, raw.length); pt.set(raw, 4);
+  assert.equal(D.unpack(pt).g, null);
+});
+
+test('opens later: the time rides in the link fragment, never to the server; it must fall before expiry', async () => {
+  const K = crypto.getRandomValues(new Uint8Array(32));
+  const at = Date.UTC(2031, 0, 2, 3, 4, 5);
+  const link = D.linkFor('https://me.github.io/ghostchat/', K, false, at);
+  assert.match(link, /#drop-[A-Za-z0-9_-]{43}\.[0-9a-z]+$/);
+  const p = D.parseDropLink(new URL(link).hash);
+  assert.deepEqual(p.K, K); assert.equal(p.at, at); assert.equal(p.needsPass, false);
+  assert.equal(D.parseDropLink('#drop-p-' + link.split('#drop-')[1]).needsPass, true);
+  assert.equal(D.parseDropLink(new URL(D.linkFor('https://x.example/', K)).hash).at, 0);
+  for (const h of ['#drop-' + 'A'.repeat(43) + '.', '#drop-' + 'A'.repeat(43) + '.ZZ', '#drop-' + 'A'.repeat(43) + '.1234567890']) assert.equal(D.parseDropLink(h), null, h);
+  const env = makeEnv();
+  await withFetch(fetchVia(env), async () => {
+    await assert.rejects(D.createDrop({ text: 'x', ttl: 3600, base: 'https://me.github.io/', at: Date.now() + 2 * 3600e3 }, SERVER), (e) => e.code === 'bad-time');
+    await assert.rejects(D.createDrop({ text: 'x', ttl: 3600, base: 'https://me.github.io/', at: Date.now() - 1000 }, SERVER), (e) => e.code === 'bad-time');
+    const made = await D.createDrop({ text: 'happy birthday', ttl: 86400, base: 'https://me.github.io/', at: Date.now() + 3600e3, g: { k: 'later' } }, SERVER);
+    const q = D.parseDropLink(new URL(made.link).hash);
+    assert.ok(q.at > Date.now());
+    const note = await D.takeDrop(q.K, SERVER);
+    assert.equal(note.text, 'happy birthday'); assert.deepEqual(note.g, { k: 'later' });
+  });
+});

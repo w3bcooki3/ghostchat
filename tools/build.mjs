@@ -25,7 +25,7 @@ const testPath = (process.argv.find((a) => a.startsWith('--test-signal-path=')) 
 // Minimal module linker for our own ES modules plus the vendored ML-KEM build.
 // Order = dependency order (each module only imports ones listed before it).
 const order = ['config', 'protocol', 'local', 'relay', 'ice', 'session', 'room', 'netcheck', 'fx', 'drop',
-  'ui/sanitize', 'ui/dom', 'ui/links', 'ui/handshake', 'ui/media', 'ui/drop-ui', 'ui/sheets', 'ui/appearance', 'app'];
+  'ui/sanitize', 'ui/dom', 'ui/links', 'ui/handshake', 'ui/media', 'ui/ghost', 'ui/drop-ui', 'ui/sheets', 'ui/appearance', 'app'];
 const key = (name) => name.replace(/[\/-]/g, '_');
 /** Resolves an import specifier relative to the importing module (both under js/). */
 function resolve(from, spec) {

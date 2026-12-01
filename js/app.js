@@ -13,6 +13,7 @@ import { HandshakeStage } from './ui/handshake.js';
 import { presentReceived } from './ui/media.js';
 import { fillText } from './ui/links.js';
 import { initDrops, readDropLink } from './ui/drop-ui.js';
+import { DoodlePad, inkBar, parseStrokes, replayStrokes, drawStrokes, holdView, loadPhoto, fmtCountdown, icon, ICONS, typeIn } from './ui/ghost.js';
 import { openSheet, closeSheet, sheetIsOpen, initSheets } from './ui/sheets.js';
 import { applyTheme, initAppearance } from './ui/appearance.js';
 
@@ -228,7 +229,7 @@ $('joinForm').addEventListener('submit', (e) => {
   startSession('joiner', c);
 });
 
-initDrops({ show, home: () => { show('home'); $('dropBtn').focus({ preventScroll: true }); } });
+initDrops({ show, home: () => { show('home'); $('dropBtn').focus({ preventScroll: true }); }, me: () => me });
 
 // Invite links carry the code in the fragment (never sent to any server). Read it, then erase it.
 function readInvite() {
@@ -484,6 +485,7 @@ function wire(s) {
   s.on('file-failed', onFileFailed);
   s.on('file-sent', ({ fid, sent, total }) => {
     const r = msgs.get(fid);
+    if (r && r.kind === 'hold') { r.sub.textContent = 'Not viewed yet'; r.cancelBtn?.remove(); r.el.classList.remove('show-meta'); if (r.ttl) startBurn(r); return; }
     if (r) { r.sub.textContent = fmtSize(r.size) + (total > 1 ? (sent === total ? ` · sent to all ${total}` : ` · sent to ${sent} of ${total}`) : ' · sent'); r.cancelBtn?.remove(); if (r.ttl) startBurn(r); }
   });
   s.on('ended', ({ reason }) => onEnded(s, reason));
@@ -577,7 +579,7 @@ function onAlone() {
 }
 function enableComposer() {
   $('chat').classList.remove('composer-locked');
-  $('input').disabled = false; $('attachBtn').disabled = false; $('timerBtn').disabled = false;
+  $('input').disabled = false; $('attachBtn').disabled = false; $('ghostBtn').disabled = false; $('timerBtn').disabled = false;
   $('sendBtn').disabled = !$('input').value.trim();
   renderHead();   // restores the placeholder and the "encrypted for" line
 }
@@ -585,7 +587,7 @@ function enableComposer() {
 function lockComposer(why, detail = 'Messages can\'t be sent or received') {
   $('chat').classList.add('composer-locked');
   clearReply(); clearEdit(); closeTimerMenu(); stopTyping();
-  $('input').disabled = true; $('attachBtn').disabled = true; $('sendBtn').disabled = true; $('timerBtn').disabled = true;
+  $('input').disabled = true; $('attachBtn').disabled = true; $('ghostBtn').disabled = true; $('sendBtn').disabled = true; $('timerBtn').disabled = true;
   $('input').placeholder = why;
   $('encFor').textContent = detail;
 }
@@ -749,8 +751,8 @@ function renderRoomCode() {
 function showSafetyFor(id) {
   if (id) { selPerson = id; renderSafety(); refreshRoute(); }
   closeRail();
-  openPanel(true, 'safety');
-  setTimeout(() => { $('snSec').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); $('markVerified').focus({ preventScroll: true }); }, 60);
+  openPanel(true, 'sn');
+  setTimeout(() => { $('markVerified').focus({ preventScroll: true }); }, 60);
 }
 /** The panel's safety number: for the selected person (a picker appears in groups). */
 function renderSafety() {
@@ -792,7 +794,8 @@ function applyVerified() {
   $('pidTrust').textContent = label;
   $('pidTrust').classList.toggle('is-verified', all);
   $('markVerified').setAttribute('aria-pressed', String(v));
-  $('markVerified').textContent = v ? 'Verified' : 'Mark as verified';
+  $('markVerified').textContent = v ? 'Verified · undo' : 'They match';
+  if (typeof renderPanelValues === 'function' && $('panel') && !$('panel').hidden) renderPanelValues();
   $('safetyNumber').classList.toggle('is-verified', v);
   $('trustBadge').classList.toggle('is-verified', v);
   const who = list.length > 1 && p ? p.name || 'them' : 'the other person';
@@ -814,8 +817,7 @@ function renderHead() {
   $('panelAvatar').textContent = $('peerAvatar').textContent;
   $('pidSub').textContent = list.length > 1 ? names.join(' · ') : 'Nothing stored on this device';
   $('qaInvite').hidden = !canInviteNow();
-  $('qaInvite').parentElement.classList.toggle('is-odd', !$('qaInvite').hidden);   // Invite, Leave, Wipe: Wipe takes the full row
-  $('qaEndLbl').textContent = role === 'host' && list.length ? 'End' : 'Leave';
+  $('qaEndLbl').textContent = role === 'host' && list.length ? 'End chat' : 'Leave';
   $('qaEndSub').textContent = role === 'host' && list.length ? 'For everyone' : 'Others are told';
   $('peoplesTitle').textContent = `People · ${list.length + 1} of ${MAX_MEMBERS}`;
   $('headCount').textContent = list.length > 1 ? `${list.length + 1} people` : '';
@@ -1045,7 +1047,7 @@ function findByWire(mid) {
   for (const x of msgs.values()) if (x.wid === mid) return x;
   return null;
 }
-const fileLabel = (r) => (r.isImage ? 'Photo' : 'File') + (r.name ? ' · ' + r.name : '');
+const fileLabel = (r) => r.glabel || ((r.isImage ? 'Photo' : 'File') + (r.name ? ' · ' + r.name : ''));
 function quoteFor(mid) {
   const r = findByWire(mid) || msgs.get(mid);
   if (!r) return { mid, key: null, name: '', text: 'Original message is no longer here', gone: true };
@@ -1295,6 +1297,28 @@ function onMessage(o) {
       addText('them', { id: key, wid: o.mid, text, ts: Date.now(), ttl, reply, from });
       typers.delete(from); renderTyping();
       notifyIncoming();
+      return;
+    }
+    case 'gx': {   // a ghost: a doodle, or a message that opens later
+      if (!isMid(o.mid) || msgs.has(o.mid)) return;
+      const ttl = Number.isInteger(o.ttl) && o.ttl > 0 && o.ttl <= 86400 ? o.ttl : 0;
+      if (o.k === 'doodle') {
+        const strokes = parseStrokes(o.s);
+        if (!strokes) return;
+        addDoodle('them', { id: o.mid, strokes, ts: Date.now(), ttl, from });
+      } else if (o.k === 'later') {
+        if (typeof o.text !== 'string' || !Number.isInteger(o.in) || o.in < 1 || o.in > 86400) return;
+        const text = cleanText(o.text, LIMITS.maxText);
+        if (!text.trim()) return;
+        addLater('them', { id: o.mid, text, at: Date.now() + o.in * 1000, ts: Date.now(), ttl, from });
+      } else return;
+      typers.delete(from); renderTyping();
+      notifyIncoming(o.k === 'doodle' ? 'New doodle' : 'New message');
+      return;
+    }
+    case 'gseen': {   // they looked at a hold-to-view photo we sent
+      const r = typeof o.target === 'string' && msgs.get(o.target);
+      if (r && r.side === 'me' && r.kind === 'hold' && r.sub && withinBudget(from, 30)) r.sub.textContent = r.to.size > 1 ? `Viewed by ${nameOf(from)}` : 'Viewed · gone';
       return;
     }
     case 'read': {
@@ -1632,7 +1656,8 @@ function onFileIn({ fid, name, size, meta, from }) {
   const clean = cleanLabel(name, 255) || 'file';
   const ttl = Number.isInteger(meta?.ttl) && meta.ttl > 0 && meta.ttl <= 86400 ? meta.ttl : 0;
   const r = newRecord(fid, 'them', Date.now(), { kind: 'file', name: clean, size, ttl, from });
-  const card = fileCard(r, clean, size, `Receiving · ${fmtSize(size)}`);
+  r.hold = meta?.view === 'hold' && [3, 5, 10].includes(meta.secs) ? meta.secs : 0;
+  const card = fileCard(r, r.hold ? 'Hold-to-view photo' : clean, size, `Receiving · ${fmtSize(size)}`);
   const cancel = h('button', 'btn btn-text btn-sm', 'Cancel');
   cancel.type = 'button'; cancel.onclick = () => session?.cancelFile(fid);
   r.cancelBtn = cancel;
@@ -1648,6 +1673,7 @@ async function onFileReceived({ fid, name, size, blob }) {
   if (testHook) testHook.files[name] = blob;
   if (!r) return;
   r.cancelBtn?.remove(); r.el.classList.remove('show-meta');
+  if (r.hold && await showHold(r, blob)) return;
   // Nothing opens by itself: see js/ui/media.js.
   await presentReceived(r, { name: cleanLabel(name, 255) || 'file', size, blob }, {
     track,
@@ -1667,6 +1693,162 @@ function onFileFailed({ fid, reason }) {
   if (!r.sub.isConnected) r.el.insertBefore(r.sub, r.reactsEl);
   r.sub.textContent = reason === 'cancelled' ? 'Cancelled' : 'Not delivered: ' + reason;
   r.sub.classList.add('is-bad');
+}
+
+// ───────────────────────────── ghost messages ─────────────────────────────
+// Three playful kinds, over the same encrypted channel as everything else:
+//  · hold to view: a photo sent as a file marked view:'hold'. It shows only while it's held,
+//    for 3, 5 or 10 seconds in all, then it's gone; the sender is told it was viewed.
+//  · doodle: strokes with their timing (see ui/ghost.js), replayed as they were drawn.
+//  · opens later: delivered now, kept hidden by the receiving app until the chosen moment
+//    (at most a day; the delay travels, not a clock time, so clocks needn't agree).
+const LATER = [[60, '1 min'], [600, '10 min'], [3600, '1 hour'], [28800, '8 hours']];
+const GX_MAX = 56 * 1024;      // a message must fit the largest encrypted frame
+let laterSecs = 600, holdSecs = 5, holdPhoto = null, holdUrl = null;
+function ghostReady() {
+  if (!session || session.ended) return false;
+  if (!session.members.size) { toast('Nobody else is in the room right now', true); return false; }
+  return true;
+}
+function chatSeg(host, items, get, set) {
+  host.replaceChildren();
+  for (const [v, label] of items) {
+    const b = h('button', null, label); b.type = 'button'; b.dataset.v = v; b.setAttribute('role', 'radio');
+    b.onclick = () => { set(Number(v)); paint(); };
+    host.append(b);
+  }
+  const paint = () => { for (const b of host.children) b.setAttribute('aria-checked', String(Number(b.dataset.v) === get())); };
+  paint();
+}
+/** The frame every ghost message sits in: a small header (also where the actions open) and its body. */
+function gxCard(kind, title) {
+  const el = h('div', 'gx'); el.tabIndex = 0;
+  const head = h('div', 'gx-head'); head.append(icon(ICONS[kind]), h('span', null, title));
+  const st = h('span', 'gx-st'); head.append(st);
+  el.append(head);
+  return { el, head, st };
+}
+
+$('ghmHold').onclick = () => { closeSheet(true); $('ghostPhotoIn').click(); };
+$('ghmDoodle').onclick = () => { closeSheet(true); chatPad.clear(); openSheet('doodleSheet', $('ghostBtn')); };
+$('ghmLater').onclick = () => { closeSheet(true); openSheet('laterSheet', $('ghostBtn')); setTimeout(() => $('laterText').focus({ preventScroll: true }), 90); };
+
+// hold to view
+chatSeg($('holdSecs'), [[3, '3 seconds'], [5, '5 seconds'], [10, '10 seconds']], () => holdSecs, (v) => { holdSecs = v; paintHoldTag(); });
+const paintHoldTag = () => { $('holdSheet').querySelector('.gh-holdprev-tag').textContent = `Hold to view · ${holdSecs} s`; };
+$('ghostPhotoIn').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !ghostReady()) return;
+  try { holdPhoto = await loadPhoto(f, 1600); } catch { return toast('That file isn\'t a picture this browser can open', true); }
+  release(holdUrl);
+  holdUrl = track(URL.createObjectURL(new Blob([holdPhoto.bytes], { type: 'image/jpeg' })));
+  $('holdPrev').src = holdUrl; paintHoldTag();
+  openSheet('holdSheet', $('ghostBtn'));
+};
+$('holdSend').onclick = () => {
+  if (!holdPhoto || !ghostReady()) return;
+  if (session.state !== 'ready') return toast('Photos can only be sent while connected', true);
+  const bytes = holdPhoto.bytes, secs = holdSecs;
+  const fid = session.sendFile(new File([bytes], 'photo.jpg', { type: 'image/jpeg' }), { ttl: burnSecs || undefined, view: 'hold', secs });
+  const r = newRecord(fid, 'me', Date.now(), { kind: 'hold', name: 'photo.jpg', size: bytes.length, ttl: burnSecs, hold: secs, glabel: 'Hold-to-view photo' });
+  r.isImage = true;
+  const card = gxCard('hold', `Hold to view · ${secs} s`);
+  const th = h('div', 'gx-thumb'), img = h('img');
+  const url = track(URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))); r.urls.push(url);
+  img.src = url; img.alt = ''; th.append(img, h('span', null, 'They hold to see it'));
+  r.sub = card.st; r.sub.textContent = 'Sending…';
+  r.bar = h('div', 'progress'); r.barFill = h('i'); r.bar.append(r.barFill);
+  card.el.append(th, r.bar);
+  const cancel = h('button', 'btn btn-text btn-sm', 'Cancel');
+  cancel.type = 'button'; cancel.onclick = () => session?.cancelFile(fid);
+  r.cancelBtn = cancel;
+  placeRecord(r, card.el);
+  r.metaEl.prepend(cancel); r.el.classList.add('show-meta');
+  holdPhoto = null; release(holdUrl); holdUrl = null; $('holdPrev').removeAttribute('src');
+  closeSheet();
+};
+/** A received hold-to-view photo: blurred until held; gone after its seconds. False if it isn't an image. */
+async function showHold(r, blob) {
+  const type = await imageTypeOf(blob);
+  if (!type) return false;
+  const url = track(URL.createObjectURL(new Blob([blob], { type }))); r.urls.push(url);
+  r.kind = 'hold'; r.glabel = 'Hold-to-view photo'; r.isImage = true;
+  const card = gxCard('hold', `Hold to view · ${r.hold} s`);
+  card.st.textContent = 'One look';
+  holdView(card.el, url, r.hold, () => {
+    release(url);
+    card.el.querySelector('.gh-hold')?.replaceWith(h('div', 'gx-gone', 'Viewed. It\'s gone.'));
+    card.st.textContent = 'Viewed';
+    if (session?.state === 'ready' && r.from) session.sendTo(r.from, { t: 'gseen', target: r.wid });
+  });
+  r.card.replaceWith(card.el); r.card = card.el;
+  bindMenu(r, card.head);   // only the header: holding the photo must not open the menu
+  scrollDown();
+  return true;
+}
+
+// doodle
+const chatPad = new DoodlePad($('chatPad'), { onChange: (why) => { $('doodleSend').disabled = chatPad.isEmpty(); if (why === 'full') toast('That\'s as much as one doodle can hold'); } });
+inkBar(chatPad, $('chatInk'));
+$('doodleSend').onclick = () => {
+  if (chatPad.isEmpty() || !ghostReady()) return;
+  const s = chatPad.data(), mid = uid();
+  const o = { t: 'gx', mid, k: 'doodle', s, ttl: burnSecs || undefined };
+  if (JSON.stringify(o).length > GX_MAX) return toast('That doodle is too detailed to send. Undo a few strokes.', true);
+  session.send(o);
+  addDoodle('me', { id: mid, strokes: parseStrokes(s), ts: Date.now(), ttl: burnSecs });
+  chatPad.clear(); closeSheet();
+};
+function addDoodle(side, { id, wid = id, strokes, ts, ttl = 0, from = null }) {
+  const r = newRecord(id, side, ts, { kind: 'doodle', glabel: 'Doodle', ttl, from, wid });
+  const card = gxCard('doodle', 'Doodle');
+  const c = h('canvas'); c.width = 640; c.height = 480; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'A doodle');
+  const again = h('button', 'btn btn-ghost btn-sm gx-replay', 'Watch again'); again.type = 'button'; again.hidden = true;
+  let stop = null;
+  const play = () => { stop?.(); again.hidden = true; stop = replayStrokes(c, strokes, () => { again.hidden = false; }); };
+  again.onclick = play;
+  card.el.append(c, again);
+  placeRecord(r, card.el);
+  if (side === 'me') { drawStrokes(c, strokes); again.hidden = false; } else play();
+  return r;
+}
+
+// opens later
+chatSeg($('laterWhen'), LATER, () => laterSecs, (v) => { laterSecs = v; });
+$('laterText').addEventListener('input', () => { $('laterSend').disabled = !$('laterText').value.trim(); });
+$('laterSend').onclick = () => {
+  const text = $('laterText').value.replace(/^\s+|\s+$/g, '');
+  if (!text || !ghostReady()) return;
+  if (text.length > LIMITS.maxText) return toast(`Messages are limited to ${LIMITS.maxText} characters`, true);
+  const mid = uid();
+  session.send({ t: 'gx', mid, k: 'later', text, in: laterSecs, ttl: burnSecs || undefined });
+  addLater('me', { id: mid, text, at: Date.now() + laterSecs * 1000, ts: Date.now(), ttl: burnSecs });
+  $('laterText').value = ''; $('laterSend').disabled = true;
+  closeSheet();
+};
+function addLater(side, { id, wid = id, text, at, ts, ttl = 0, from = null }) {
+  // A disappearing-message timer starts only once it has opened.
+  const r = newRecord(id, side, ts, { kind: 'later', glabel: 'Message for later', from, wid, text, laterTtl: ttl });
+  const card = gxCard('later', 'Opens later');
+  const lock = h('div', 'gx-lock'), cd = h('div', 'gh-count'), when = h('small');
+  lock.append(icon(ICONS.lock), cd, when);
+  const body = h('div', 'gx-text'); body.hidden = true;
+  card.el.append(lock, body);
+  placeRecord(r, card.el);
+  const tick = () => {
+    if (!msgs.has(r.id)) return clearInterval(timer);
+    const left = at - Date.now();
+    if (left > 0) { cd.textContent = fmtCountdown(left); when.textContent = (side === 'me' ? 'Opens for them at ' : 'Opens at ') + fmtTime(at); return; }
+    clearInterval(timer);
+    lock.remove(); body.hidden = false; card.st.textContent = 'Opened';
+    if (side === 'them' && !reducedMotion()) typeIn(body, text, 'decrypt').then(() => { if (body.isConnected) { body.replaceChildren(); fillText(body, text); } });
+    else fillText(body, text);
+    if (side === 'them') notifyIncoming('A message just opened');
+    if (r.laterTtl) { r.ttl = r.laterTtl; r.burnEl.textContent = '⏱ ' + fmtSecs(r.ttl); if (side === 'them' ? r.seen : r.delivered) startBurn(r); }
+    scrollDown(atBottom());
+  };
+  const timer = setInterval(tick, 1000); tick();
+  return r;
 }
 
 function openViewer(url, alt) { $('viewerImg').src = url; $('viewerImg').alt = alt; $('viewer').hidden = false; $('viewerClose').focus(); }
@@ -1695,25 +1877,136 @@ function applyDock() {
 dockMQ.addEventListener?.('change', applyDock);
 applyDock();
 // Details tabs: Safety, Privacy, Appearance, Keys.
-function showTab(t) {
-  for (const b of document.querySelectorAll('[data-ptab]')) {
-    const on = b.dataset.ptab === t;
-    b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+// ── Details: one list of settings; each row with more to it opens its own page ──
+// The list shows every setting's current value; a page slides in over it and "Details" (or
+// Escape, or ←) goes back to the row it came from. Old tab names still work as aliases.
+const PANE_ALIAS = { safety: 'root', privacy: 'root', keys: 'enc' };
+let pane = 'root', paneFrom = null;
+function showTab(t, { back = false } = {}) {
+  t = PANE_ALIAS[t] || t;
+  if (!document.querySelector(`[data-pane="${t}"]`)) t = 'root';
+  const was = pane;
+  if (t !== 'root' && was === 'root') paneFrom = document.activeElement?.closest?.('[data-go]') || document.querySelector(`#pane-root [data-go="${t}"]`);
+  pane = t;
+  for (const p of document.querySelectorAll('[data-pane]')) {
+    const on = p.dataset.pane === t;
+    p.hidden = !on;
+    p.classList.remove('pp-in', 'pp-back-in');
+    if (on && was !== t && !reducedMotion()) { void p.offsetWidth; p.classList.add(back || t === 'root' ? 'pp-back-in' : 'pp-in'); }
   }
-  for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== t;
   $('panel').scrollTop = 0;
+  if (t === 'root') renderPanelValues();
+  if (t === 'prot') renderProtection();
+  if (t === 'sn') stopCompare();
+  applyWideDetails();
 }
-for (const b of document.querySelectorAll('[data-ptab]')) {
-  b.onclick = () => showTab(b.dataset.ptab);
-  b.onkeydown = (e) => {
-    const tabs = [...document.querySelectorAll('[data-ptab]')];
-    const i = tabs.indexOf(b), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; showTab(n.dataset.ptab); n.focus();
-  };
+function paneBack() {
+  const from = paneFrom; paneFrom = null;
+  showTab('root', { back: true });
+  (from && from.isConnected ? from : $('panelClose')).focus({ preventScroll: true });
 }
+$('panel').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go && !go.closest('.pp-checks')) { showTab(go.dataset.go); go.closest('#pane-root') && document.querySelector(`[data-pane="${pane}"] [data-pback]`)?.focus({ preventScroll: true }); return; }
+  if (e.target.closest('[data-pback]')) paneBack();
+});
+// Keyboard on the list: ↑ ↓ move between rows, → opens one; ← goes back from a page.
+$('panel').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft' && pane !== 'root' && !e.target.matches('input, textarea')) { e.preventDefault(); return paneBack(); }
+  const rows = [...document.querySelectorAll('#pane-root :is(.pp-row:not(.pp-static), .pp-prot, .toggle)')].filter((r) => !r.hidden && r.offsetParent);
+  const i = rows.indexOf(e.target.closest('.pp-row, .pp-prot, .toggle'));
+  if (i < 0) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]; (n.matches('.toggle') ? n.querySelector('input') : n).focus(); }
+  if (e.key === 'ArrowRight' && rows[i].dataset.go) { e.preventDefault(); rows[i].click(); }
+});
+/** The values the list shows next to each row. */
+function renderPanelValues() {
+  $('pTimerVal').textContent = $('railTimer').textContent || 'Off';
+  const r = document.documentElement;
+  const theme = r.dataset.theme ? r.dataset.theme[0].toUpperCase() + r.dataset.theme.slice(1) : 'Auto';
+  $('pLookVal').textContent = theme + ' · ' + ((r.dataset.layout || 'bubbles') === 'lines' ? 'Lines' : 'Bubbles');
+  $('pSnVal').textContent = $('pidTrust').textContent;
+  $('pRouteVal').textContent = $('railRoute').textContent || '—';
+  $('pidRoute').textContent = ($('railRoute').textContent || 'Connecting') + ($('railLatency').textContent && $('railLatency').textContent !== '—' ? ' · ' + $('railLatency').textContent : '');
+  renderProtection();
+}
+/** What's protected in this chat right now, and what isn't, each with the honest way to change it. */
+function protectionChecks() {
+  const verified = allVerified() && present().some((p) => p.sn);
+  const route = $('railRoute').textContent || '';
+  const hidden = /relay|This device/i.test(route);
+  const shaping = $('optShape').checked;
+  return [
+    { ok: true, title: 'End-to-end encrypted', sub: 'AES-256-GCM with a new key for every message; post-quantum key exchange.' },
+    { ok: verified, title: verified ? 'Safety numbers match' : 'Not verified yet', sub: verified ? 'You compared numbers: nobody is in the middle.' : 'Compare the safety number by voice to rule out anyone in the middle.', act: verified ? null : ['Verify', () => showTab('sn')] },
+    { ok: hidden, title: hidden ? 'Your IP address is hidden' : 'They can see your IP address', sub: hidden ? 'Traffic goes through a relay; they see its address, not yours.' : 'You\'re connected directly. To hide it, choose Maximum privacy on the home screen before you start a chat.' },
+    { ok: shaping, title: shaping ? 'Typing patterns hidden' : 'Typing patterns visible', sub: shaping ? 'Constant-rate traffic is on for the whole room.' : 'Someone watching the network could tell when anyone talks.', act: shaping ? null : ['Hide', () => { $('optShape').click(); renderProtection(); }] },
+  ];
+}
+function renderProtection() {
+  const c = protectionChecks(), n = c.filter((x) => x.ok).length;
+  $('protScore').textContent = `${n}/4`;
+  $('protSub').textContent = n === 4 ? 'Everything that can be covered is' : `${4 - n} thing${4 - n > 1 ? 's' : ''} you could improve`;
+  [...$('protBars').children].forEach((b, i) => b.classList.toggle('on', !!c[i]?.ok));
+  const list = $('protList');
+  if (pane !== 'prot' && list.childElementCount) return;
+  list.replaceChildren();
+  for (const x of c) {
+    const row = h('div', 'pp-check' + (x.ok ? ' is-ok' : ''));
+    const st = h('span', 'pp-check-st', x.ok ? '✓' : '!'); st.setAttribute('aria-hidden', 'true');
+    const t = h('span', 'pp-check-t'); t.append(h('b', null, x.title), h('small', null, x.sub));
+    row.append(st, t);
+    if (x.act) { const b = h('button', 'btn btn-ghost btn-sm', x.act[0]); b.type = 'button'; b.onclick = x.act[1]; row.append(b); }
+    list.append(row);
+  }
+}
+// Compare together: read the number one group at a time, each person from their own screen.
+let cmp = -1;
+function stopCompare() { cmp = -1; paintCompare(); }
+function paintCompare() {
+  const groups = $('safetyNumber').dataset.value?.split(' ') || [];
+  const on = cmp >= 0 && groups.length;
+  $('snStep').hidden = !on; $('snCompare').hidden = !!on || !groups.length; $('markVerified').hidden = !!on;
+  [...$('safetyNumber').children].forEach((g, i) => { g.classList.toggle('is-now', on && i === cmp); g.classList.toggle('is-done', on && i < cmp); });
+  if (!on) return;
+  const p = selPerson && people.get(selPerson);
+  $('snStepOf').textContent = `Group ${cmp + 1} of ${groups.length} · read it aloud`;
+  $('snStepBig').textContent = groups[cmp];
+  $('snStepWho').textContent = `${p?.name || 'They'} read${p?.name ? 's' : ''} group ${cmp + 1} from their screen.`;
+  $('snStepNext').textContent = cmp === groups.length - 1 ? `All ${groups.length} match` : 'Matches, next';
+}
+$('snCompare').onclick = () => { cmp = 0; paintCompare(); $('snStepNext').focus({ preventScroll: true }); };
+$('snStepBack').onclick = () => { cmp = Math.max(0, cmp - 1); paintCompare(); };
+$('snStepNext').onclick = () => {
+  const n = ($('safetyNumber').dataset.value || '').split(' ').length;
+  if (cmp < n - 1) { cmp++; return paintCompare(); }
+  stopCompare();
+  const p = selPerson && people.get(selPerson);
+  if (p && !p.verified) $('markVerified').click();
+};
+$('snStepNo').onclick = () => {
+  stopCompare();
+  confirmDialog('The numbers don\'t match', 'Someone may be in the middle of this chat. Don\'t share anything sensitive: end the chat and start a new one, ideally over a different network.', 'End the chat', { danger: true }).then((ok) => { if (ok) $('endBtn').click(); });
+};
+// Very wide screens: the open page sits beside the list instead of on top of it.
+const wideMQ = matchMedia('(min-width: 1600px)');
+function applyWideDetails() {
+  const wide = wideMQ.matches && document.documentElement.classList.contains('dock') && pane !== 'root';
+  document.documentElement.classList.toggle('dock-wide', wide);
+  $('pane-root').hidden = !wide && pane !== 'root';
+  if (wide) $('pane-root').classList.remove('pp-in', 'pp-back-in');
+  for (const r of document.querySelectorAll('#pane-root [data-go]')) r.toggleAttribute('aria-current', wide && r.dataset.go === pane);
+}
+wideMQ.addEventListener('change', applyWideDetails);
+// Keep the list's values in step with what other parts of the app change.
+new MutationObserver(() => { if (pane === 'root' || document.documentElement.classList.contains('dock-wide')) renderPanelValues(); })
+  .observe(document.querySelector('.rail') || document.body, { subtree: true, characterData: true, childList: true });
+new MutationObserver(() => renderPanelValues()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-layout'] });
+$('optShape').addEventListener('change', () => renderProtection());
 function openPanel(force, tab) {
-  if (tab) showTab(tab);
+  // Opening the panel shows the list (or the page asked for), never a page left open earlier.
+  const opening = force ?? (docked() ? dockCollapsed : $('panel').hidden);
+  if (tab) showTab(tab); else if (opening && pane !== 'root') showTab('root');
   if (docked()) {
     const open = force ?? $('panel').hidden;
     dockCollapsed = !open;
@@ -1959,7 +2252,7 @@ function resetChat() {
   for (const b of $('timerOptions').children) b.setAttribute('aria-checked', String(b.dataset.secs === '0'));
   $('timerBadge').hidden = true; $('replyBar').hidden = true; $('typing').hidden = true; $('veil').hidden = true;
   $('banner').hidden = true; $('panel').hidden = true; $('panelBtn').setAttribute('aria-expanded', 'false');
-  $('input').value = ''; $('input').disabled = false; $('attachBtn').disabled = false; $('sendBtn').disabled = true;
+  $('input').value = ''; $('input').disabled = false; $('attachBtn').disabled = false; $('ghostBtn').disabled = false; $('sendBtn').disabled = true;
   $('safetyNumber').replaceChildren(); delete $('safetyNumber').dataset.value; $('snPick').replaceChildren();
   $('optCanInvite').checked = false;
   $('kvRoute').textContent = '—'; $('kvLatency').textContent = '—'; $('kvRoom').textContent = '—';
@@ -1968,7 +2261,7 @@ function resetChat() {
   for (const b of $('timerMenu').querySelectorAll('[data-secs]')) b.setAttribute('aria-checked', String(b.dataset.secs === '0'));
   for (const b of $('timerOptions').children) b.setAttribute('aria-checked', String(b.dataset.secs === '0'));
   syncCustom(0); for (const f of document.querySelectorAll('.tm-custom')) f.hidden = true;
-  $('chat').classList.remove('is-group'); closeRail(); showTab('safety');
+  $('chat').classList.remove('is-group'); closeRail(); showTab('root');
   // Leave no names behind from the last room, even in hidden markup.
   noticeLog.clear();
   $('chat').classList.remove('composer-locked'); $('timerBtn').disabled = false;
@@ -2054,6 +2347,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('msgMenu').hidden) return closeMenu();
   if (!$('timerMenu').hidden) { closeTimerMenu(); $('timerBtn').focus(); return; }
   if ($('chat').classList.contains('rail-open')) return closeRail();
+  if (!$('panel').hidden && pane !== 'root' && !document.documentElement.classList.contains('dock-wide')) return paneBack();
   if (!$('panel').hidden) return openPanel(false);
   if (editing) { clearEdit(); return; }
   if (replyTo) clearReply();
